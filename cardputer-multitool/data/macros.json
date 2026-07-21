@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "default_profile": "codex",
+  "profiles": [
+    {
+      "id": "codex",
+      "name": "Codex",
+      "keys": {
+        "1": {"label": "Send / Confirm", "action": {"type": "key", "key": "ENTER"}},
+        "2": {"label": "Approval Choice", "action": {"type": "key", "key": "TAB"}},
+        "3": {"label": "Dictation", "action": {"type": "hotkey", "keys": ["CTRL", "SHIFT", "D"]}},
+        "Q": {
+          "label": "Open ChatGPT",
+          "action": {
+            "type": "sequence",
+            "steps": [
+              {"type": "hotkey", "keys": ["WIN", "R"]},
+              {"type": "delay", "milliseconds": 800},
+              {"type": "text", "value": "codex:"},
+              {"type": "delay", "milliseconds": 250},
+              {"type": "key", "key": "ENTER"}
+            ]
+          }
+        },
+        "W": {
+          "label": "Git Status",
+          "action": {
+            "type": "sequence",
+            "steps": [
+              {"type": "text", "value": "git status"},
+              {"type": "key", "key": "ENTER"}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "windows",
+      "name": "Windows",
+      "keys": {
+        "1": {"label": "Copy", "action": {"type": "hotkey", "keys": ["CTRL", "C"]}},
+        "2": {"label": "Paste", "action": {"type": "hotkey", "keys": ["CTRL", "V"]}},
+        "3": {"label": "Save", "action": {"type": "hotkey", "keys": ["CTRL", "S"]}},
+        "Q": {"label": "Task Switch", "action": {"type": "hotkey", "keys": ["ALT", "TAB"]}}
+      }
+    }
+  ]
+}

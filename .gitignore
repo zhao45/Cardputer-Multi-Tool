@@ -1,0 +1,35 @@
+# Codex / agent local files
+.agents/
+.codex/
+
+# Backup archives
+*.zip
+
+# PlatformIO build files
+**/.pio/
+**/.piolibdeps/
+**/build/
+
+# Compiled files
+*.bin
+*.elf
+*.hex
+*.map
+*.o
+*.a
+
+# Local secrets
+.env
+*.env
+secrets.h
+credentials.h
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+
+# Local runtime configuration
+**/data/config.json

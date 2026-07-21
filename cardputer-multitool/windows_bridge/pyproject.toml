@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cardputer-bridge"
+version = "0.1.0"
+description = "Windows USB voice bridge for Cardputer Multi-Tool"
+requires-python = ">=3.11"
+dependencies = [
+  "faster-whisper>=1.1,<2",
+  "pyserial>=3.5,<4",
+  "pyperclip>=1.9,<2",
+  "pynput>=1.7,<2",
+]
+
+[project.scripts]
+cardputer-bridge = "cardputer_bridge.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cardputer_bridge*"]
+

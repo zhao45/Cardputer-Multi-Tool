@@ -1,0 +1,5 @@
+#pragma once
+
+#define CARDPUTER_MULTITOOL_VERSION "0.1.0-mvp"
+#define CARDPUTER_MULTITOOL_BUILD_DATE __DATE__
+

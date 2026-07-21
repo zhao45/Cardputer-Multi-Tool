@@ -1,0 +1,13 @@
+{
+  "serial_port": "auto",
+  "baud": 921600,
+  "model": "small",
+  "language": "zh-TW",
+  "device": "cpu",
+  "compute_type": "int8",
+  "output_mode": "clipboard_paste",
+  "keep_audio_files": false,
+  "audio_directory": "audio",
+  "log_level": "INFO"
+}
+

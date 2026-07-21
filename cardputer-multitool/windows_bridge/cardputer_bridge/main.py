@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+import argparse
+import logging
+from pathlib import Path
+import sys
+
+from .audio_receiver import AudioReceiver
+from .config import BridgeConfig
+from .protocol import MessageType, Packet
+from .serial_transport import SerialPacketTransport
+from .single_instance import SingleInstance
+from .speech_engine import SpeechEngine
+from .text_output import TextOutput
+
+LOGGER = logging.getLogger("cardputer_bridge")
+
+
+class Bridge:
+    def __init__(self, config: BridgeConfig, base_directory: Path) -> None:
+        self.config = config
+        self.transport = SerialPacketTransport(config.serial_port, config.baud)
+        self.audio = AudioReceiver(base_directory / config.audio_directory)
+        self.speech = SpeechEngine(config.model, config.device, config.compute_type)
+        self.output = TextOutput(config.output_mode)
+
+    def run(self) -> None:
+        self.transport.open()
+        LOGGER.info("Connected to %s at %s baud", self.transport.port, self.config.baud)
+        try:
+            while True:
+                for packet in self.transport.read_packets():
+                    self._handle(packet)
+        finally:
+            self.transport.close()
+
+    def _handle(self, packet: Packet) -> None:
+        try:
+            if packet.message_type is MessageType.HELLO:
+                self.transport.send(MessageType.HELLO_ACK, 0, b"Windows Bridge 0.1.0")
+            elif packet.message_type is MessageType.PING:
+                self.transport.send(MessageType.PONG, packet.request_id)
+            elif packet.message_type is MessageType.AUDIO_BEGIN:
+                audio_format = self.audio.begin(packet.request_id, packet.payload)
+                LOGGER.info("Recording request %s at %s Hz", packet.request_id, audio_format.sample_rate)
+                self.transport.send(MessageType.STATUS, packet.request_id, b"Receiving audio...")
+            elif packet.message_type is MessageType.AUDIO_CHUNK:
+                self.audio.append(packet.request_id, packet.payload)
+            elif packet.message_type is MessageType.AUDIO_END:
+                self._finish_audio(packet.request_id)
+            elif packet.message_type is MessageType.STATUS and packet.payload == b"cancelled":
+                self.audio.cancel()
+                LOGGER.info("Request %s cancelled", packet.request_id)
+        except Exception as error:
+            LOGGER.exception("Request %s failed", packet.request_id)
+            self.audio.cancel()
+            message = str(error).encode("utf-8", errors="replace")[:512]
+            self.transport.send(MessageType.ERROR, packet.request_id, message)
+
+    def _finish_audio(self, request_id: int) -> None:
+        wav_path = self.audio.finish(request_id)
+        self.transport.send(MessageType.STATUS, request_id, b"Recognizing speech...")
+        try:
+            text = self.speech.transcribe(wav_path, self.config.language)
+            if not text:
+                raise RuntimeError("speech engine returned empty text")
+            self.output.send_text(text)
+            self.transport.send(MessageType.TRANSCRIPT, request_id, text.encode("utf-8")[:2048])
+            LOGGER.info("Request %s completed (%s characters)", request_id, len(text))
+        finally:
+            if not self.config.keep_audio_files:
+                wav_path.unlink(missing_ok=True)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Cardputer Multi-Tool Windows Bridge")
+    parser.add_argument("--config", type=Path, default=Path("config.json"))
+    parser.add_argument("--serial", dest="serial_port")
+    parser.add_argument("--baud", type=int)
+    parser.add_argument("--model")
+    parser.add_argument("--language")
+    parser.add_argument("--device")
+    parser.add_argument("--compute-type")
+    parser.add_argument("--output-mode", choices=("clipboard_paste", "clipboard_only"))
+    parser.add_argument("--keep-audio", action="store_true")
+    parser.add_argument("--debug", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = build_parser().parse_args(argv)
+    config = BridgeConfig.from_file(arguments.config)
+    for field_name in ("serial_port", "baud", "model", "language", "device", "compute_type", "output_mode"):
+        value = getattr(arguments, field_name)
+        if value is not None:
+            setattr(config, field_name, value)
+    if arguments.keep_audio:
+        config.keep_audio_files = True
+    if arguments.debug:
+        config.log_level = "DEBUG"
+
+    logging.basicConfig(
+        level=getattr(logging, config.log_level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    instance = SingleInstance("Local\\CardputerVoiceTNTBridge")
+    if not instance.acquire():
+        LOGGER.info("Voice TNT Bridge is already running")
+        return 0
+    try:
+        Bridge(config, arguments.config.parent.resolve()).run()
+    except KeyboardInterrupt:
+        LOGGER.info("Stopped")
+        return 0
+    except Exception as error:
+        LOGGER.error("Bridge stopped: %s", error)
+        return 1
+    finally:
+        instance.release()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
