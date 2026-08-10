@@ -26,6 +26,8 @@ private:
         bool back = false;
         bool up = false;
         bool down = false;
+        bool left = false;
+        bool right = false;
         bool spaceHeld = false;
     };
 

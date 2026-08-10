@@ -37,7 +37,7 @@ class Bridge:
     def _handle(self, packet: Packet) -> None:
         try:
             if packet.message_type is MessageType.HELLO:
-                self.transport.send(MessageType.HELLO_ACK, 0, b"Windows Bridge 0.1.0")
+                self.transport.send(MessageType.HELLO_ACK, 0, b"Windows Bridge 0.2.0")
             elif packet.message_type is MessageType.PING:
                 self.transport.send(MessageType.PONG, packet.request_id)
             elif packet.message_type is MessageType.AUDIO_BEGIN:

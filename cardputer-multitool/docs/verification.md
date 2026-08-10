@@ -1,4 +1,39 @@
-# MVP verification report
+# Verification report
+
+## 0.2.0 Bit Pirate expansion
+
+Date: 2026-08-10
+
+Added GPIO ADC/pulse input, I²C register access, configurable UART and
+half-duplex UART, PWM/Servo, built-in IR TX, 1-Wire/DS18x20, passive 2-Wire,
+passive Wi-Fi and
+BLE scans, built-in audio/RGB diagnostics, read-only microSD inspection, and
+CAN/TWAI. External pins are still allocated centrally and restored to Hi-Z on
+exit.
+
+Final clean checks:
+
+```text
+PlatformIO firmware build: success
+PlatformIO LittleFS build: success
+RAM:   92,972 / 327,680 bytes (28.4%)
+Flash: 1,615,467 / 3,342,336 bytes (48.3%)
+firmware.bin: 1,615,872 bytes
+firmware SHA-256: 0826ED72235CEEB2C3EF5B0461B9B3E1213E03BAE9F7AB75D991EE6A8C0E433B
+littlefs.bin: 1,572,864 bytes
+littlefs SHA-256: 962840D385F8D43DA00ED35DB1226511759CE29CD60934065F73C685134C82C2
+
+python -m unittest discover -s tests -v
+11 tests passed
+
+python -m compileall -q cardputer_bridge
+passed
+```
+
+No Cardputer application or ROM download port was present during the final
+check. Only COM1, Bluetooth serial ports, and an unrelated CH343 device on
+COM21 were detected, so no flash was attempted. Hardware acceptance remains
+required for the new GPIO/bus/radio/IR/SD/CAN screens.
 
 Date: 2026-07-21
 
@@ -78,5 +113,10 @@ LittleFS mapping and USB HID delivery to Windows.
 
 - The final two queued microphone chunks (about 40 ms) are intentionally not
   drained on key release in this MVP, keeping the UI loop non-blocking.
-- PWM, IR TX, and I²C register read/write are the next Bit Pirate milestone.
+- The 0.2.0 Bit Pirate expansion is build-verified but has not yet been flashed
+  or exercised against physical peripheral devices.
+- Half-duplex UART compatibility depends on the target's single-wire timing and
+  electrical design; RS-485 still requires a transceiver and direction control.
+- BLE scanning, IR protocol/code conventions, SD card compatibility, and CAN
+  bus timing require target-specific hardware validation.
 - No physical-device soak test has been run yet.

@@ -65,7 +65,8 @@ void App::tick() {
         if (event.back) {
             if (bitPirate_.back()) returnToMain();
         } else {
-            bitPirate_.tick(event.key, event.enter);
+            bitPirate_.tick({event.key, event.enter, event.tab,
+                             event.up, event.down, event.left, event.right});
         }
     } else if (screen_ == Screen::Settings) {
         if (event.back) returnToMain();
@@ -94,6 +95,8 @@ App::KeyEvent App::readKeyboard() {
     event.back = state.esc || state.del;
     event.up = state.up;
     event.down = state.down;
+    event.left = state.left;
+    event.right = state.right;
     if (!state.word.empty()) {
         event.key = state.word.front();
         if (event.key == '`') event.back = true;

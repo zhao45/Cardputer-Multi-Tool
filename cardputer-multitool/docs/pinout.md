@@ -1,22 +1,47 @@
-# Cardputer Original pin safety
+# Cardputer Original 腳位與安全限制
 
-The MVP follows the Cardputer mapping in the supplied ESP32 Bit Pirate source.
-Only the two Grove pins can be allocated by hardware tools.
+Cardputer Original 對外只提供 Grove G1/G2。`PinManager` 會讓所有外接工具獨占
+所需腳位；切換或離開子工具時會停止 peripheral、清除 pull、改回 `INPUT` 並釋放資源。
 
-| Logical use | GPIO | MVP modes |
+## Grove 外接腳位
+
+| Grove | GPIO | 可用模式 |
 |---|---:|---|
-| Grove SDA / UART RX | 1 | GPIO, I²C SDA, UART RX |
-| Grove SCL / UART TX | 2 | GPIO, I²C SCL, UART TX |
-| Built-in IR TX | 44 | reserved; not exposed in this MVP |
+| G1 | 1 | GPIO、I²C SDA、UART RX、Half-duplex RX/TX、PWM/Servo、1-Wire、CAN RXD、2-Wire DATA |
+| G2 | 2 | GPIO、I²C SCL、UART TX、PWM/Servo、CAN TXD、2-Wire CLOCK |
 
-Every other GPIO is treated as protected. `PinManager` enforces exclusive
-ownership. Leaving GPIO, I²C, UART, or the Bit Pirate menu stops the peripheral,
-changes allocated pins to `INPUT`, clears pulls, and releases ownership.
+同一時間只能啟用一個使用 G1/G2 的 Bit Pirate 子工具。
 
-## Electrical warning
+## 專用內建腳位
 
-- Cardputer GPIO is 3.3 V logic. Never connect a 5 V signal directly.
-- Connect grounds before using I²C or UART.
-- Verify target voltage and pin direction before enabling GPIO output.
-- GPIO 1/2 are shared: only one Bit Pirate mode may use them at a time.
+| 硬體 | GPIO | 用途與限制 |
+|---|---:|---|
+| microSD CS | 12 | 只由 SD 檢視工具使用 |
+| microSD MOSI | 14 | 只由 SD 檢視工具使用 |
+| RGB LED | 21 | 只由內建診斷工具使用 |
+| microSD MISO | 39 | 只由 SD 檢視工具使用 |
+| microSD SCK | 40 | 只由 SD 檢視工具使用 |
+| Infrared TX | 44 | 只由 IR TX 工具使用 |
 
+其他 Cardputer 內部 GPIO 屬於鍵盤、顯示器、音訊、USB 或系統用途，不對 Bit Pirate
+通用工具開放。這也是 SPI、3-Wire、JTAG、邏輯分析等多腳位模式未納入的主要原因。
+
+## 接線範例
+
+| 模式 | G1 | G2 | 其他 |
+|---|---|---|---|
+| I²C | SDA | SCL | 共地，確認適當上拉 |
+| UART | 目標 TX | 目標 RX | 共地，3.3 V TTL，TX/RX 交叉 |
+| Half-duplex | 單線 RX/TX | 不使用 | 共地，不等於 RS-485 |
+| 1-Wire | DATA | 不使用 | DATA 用 4.7 kΩ 上拉到 3.3 V |
+| CAN/TWAI | transceiver RXD | transceiver TXD | 必須外接 3.3 V transceiver、共地、正確終端 |
+| Passive 2-Wire | DATA | CLOCK | 共地；兩腳皆為輸入，目標提供 pull-up |
+
+## 電氣警告
+
+- Cardputer GPIO 是 3.3 V 邏輯，禁止直接接入 5 V。
+- 先接 GND，再接資料線；操作前確認目標電壓及腳位方向。
+- GPIO Output、PWM、Servo 與 CAN Normal mode 都會主動輸出訊號。
+- Servo、馬達、繼電器等負載不可直接由 GPIO 供電。
+- RS-232、RS-485、CANH/CANL 都不能直接接到 G1/G2，必須使用對應收發器。
+- CAN 預設 Listen-only；只有已獲授權並確認 bus speed 時才使用 Normal mode。

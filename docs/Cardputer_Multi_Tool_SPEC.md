@@ -1859,3 +1859,42 @@ Cardputer Multi-Tool 是一套將 M5Stack Cardputer 整合為語音輸入終端�
 其中 Voice TNT 是核心特色：使用者按住 Cardputer 按鍵錄音，Windows Bridge 進行語音辨識，再把結果輸入目前作用中的 Windows 軟體。Macro Pad 提供 Codex 與一般 Windows 工作流程快捷控制。Bit Pirate Tools 則提供常用的 GPIO、I²C、UART、PWM 與紅外線功能。
 
 專案必須採模組化、可持續擴充、非阻塞及安全優先的設計，並以可編譯、可測試、可實際操作為主要交付標準。
+
+---
+
+# 29. 目前實作狀態（0.2.0）
+
+本節記錄實際韌體範圍；前面各章仍保留原始需求與第一版里程碑。0.2.0 已將
+Cardputer Original 本身可用，或只需 G1/G2 與簡單收發器即可使用的 Bit Pirate
+能力納入同一套資源管理：
+
+```text
+GPIO / DIO（Input、Pull-up、Pull-down、Output、ADC、Pulse）
+I2C Scanner + Register Read/Write
+UART Terminal
+Half-duplex UART
+PWM / Servo
+Built-in Infrared TX（NEC、Sony、Samsung、RC5、RC6）
+1-Wire ROM Scan + DS18x20 Temperature
+Passive 2-Wire Clock/Data Monitor
+Passive Wi-Fi Scan
+Passive BLE Advertisement Scan
+Built-in Microphone / Speaker / RGB Diagnostics
+Read-only microSD Inspection
+CAN / TWAI（需外接 3.3V CAN transceiver）
+```
+
+所有使用 G1/G2 的模式皆為互斥，離開時自動停止 peripheral 並回復 Hi-Z。2-Wire
+只做不驅動匯流排的 raw edge monitor；CAN 預設 Listen-only；Wi-Fi/BLE 只做被動
+掃描；microSD 只做唯讀資訊與根目錄檢視。
+
+下列 ESP32 Bit Pirate 上游類別未放入 Cardputer Original 通用韌體：
+
+- SPI、3-Wire、JTAG、logic analyzer：對外只有 G1/G2，無法安全配置足夠腳位。
+- CC1101、NRF24、RFID、LoRa、Ethernet、FM、CELL、Expander 等：需要 Cardputer 原機沒有的外接模組，且多數還需要更多訊號腳位。
+- USB flash programmer、mass-storage 與其他動態 USB adapter：會與現有 USB CDC + HID composite 架構衝突。
+- Wi-Fi/BLE 干擾、欺騙、sniffing 或其他未授權測試功能：不屬於本專案安全範圍。
+- IR learning：Cardputer 只有內建 IR 發射功能，沒有對應的內建接收器。
+
+Wi-Fi Voice TNT 與 Bluetooth HID 仍未實作；Voice TNT 使用 USB Serial，Macro Pad
+使用 USB HID。0.2.0 功能已通過韌體編譯，仍需以實際外接裝置逐項完成硬體驗收。

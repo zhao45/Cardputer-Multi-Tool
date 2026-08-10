@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "version.h"
+
 void VoiceTnt::enter() {
     state_ = State::Idle;
     bridgeConnected_ = false;
@@ -26,7 +28,7 @@ void VoiceTnt::tick(bool spaceHeld, bool cancelPressed) {
 
     const uint32_t now = millis();
     if (state_ != State::Recording && now - lastHelloAt_ >= 3000) {
-        static constexpr char hello[] = "Cardputer Multi-Tool 0.1.0-mvp";
+        static constexpr char hello[] = "Cardputer Multi-Tool " CARDPUTER_MULTITOOL_VERSION;
         transport_.send(VoiceProtocol::MessageType::Hello, 0,
                         reinterpret_cast<const uint8_t*>(hello), sizeof(hello) - 1);
         lastHelloAt_ = now;
