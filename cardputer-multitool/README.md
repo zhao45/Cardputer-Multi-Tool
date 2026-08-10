@@ -1,6 +1,6 @@
 # Cardputer Multi-Tool MVP
 
-依 `Cardputer_Multi_Tool_SPEC.md` 建立的第一個最小可行系統，目標板為
+依 [Cardputer Multi-Tool 完整規格](../docs/Cardputer_Multi_Tool_SPEC.md) 建立的第一個最小可行系統，目標板為
 M5Stack Cardputer Original。它把三條主要流程放進同一個可擴充韌體：
 
 - Voice TNT：按住 Space 錄音，以 16 kHz/16-bit mono PCM 分段送到 Windows，
@@ -137,6 +137,6 @@ Macro Profile、已知 I²C 裝置、UART loopback，最後確認離開工具後
 ## 授權與來源
 
 本專案採 MIT License。Bit Pirate 功能參考使用者提供的
-`ESP32-Bit-Pirate-pioarduino`（MIT）之 Cardputer pin mapping 與安全模式
+[geo-tp/ESP32-Bit-Pirate](https://github.com/geo-tp/ESP32-Bit-Pirate)（MIT）之 Cardputer pin mapping 與安全模式
 設計，MVP 模組為重新撰寫的精簡實作。完整聲明見
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
