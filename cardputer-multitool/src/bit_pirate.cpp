@@ -12,12 +12,12 @@
 #include <esp32-hal-rgb-led.h>
 
 namespace {
-constexpr char MenuKeys[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D'};
+constexpr char MenuKeys[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E'};
 constexpr const char* MenuLabels[] = {
     "GPIO / DIO", "I2C tools", "UART terminal", "Half-duplex UART",
     "PWM / Servo", "Infrared TX", "1-Wire", "Wi-Fi scan",
     "Bluetooth scan", "Audio / RGB LED", "SD card", "CAN / TWAI",
-    "2-Wire monitor",
+    "2-Wire monitor", "Pin information",
 };
 constexpr uint8_t MenuItemCount = sizeof(MenuKeys) / sizeof(MenuKeys[0]);
 constexpr uint8_t MenuPageSize = 5;
@@ -164,9 +164,9 @@ void BitPirateTools::tick(const BitPirateInput& input) {
         case Mode::AudioLed: tickAudioLed(input); break;
         case Mode::Storage: tickStorage(input); break;
         case Mode::Can: tickCan(input); break;
+        case Mode::PinInfo: break;
         case Mode::Menu: break;
     }
-    draw(false);
 }
 
 void BitPirateTools::openMenuItem(uint8_t index) {
@@ -184,17 +184,25 @@ void BitPirateTools::openMenuItem(uint8_t index) {
         case 10: enterStorage(); break;
         case 11: enterCan(); break;
         case 12: enterTwoWire(); break;
+        case 13: enterPinInfo(); break;
         default: break;
     }
 }
 
 void BitPirateTools::pollMode() {
-    if (mode_ == Mode::I2c && scanActive_) scanNextAddress();
+    if (mode_ == Mode::Gpio && gpioPulseActive_) pollGpioPulse();
+    else if (mode_ == Mode::I2c && scanActive_) scanNextAddress();
     else if (mode_ == Mode::Uart || mode_ == Mode::HdUart) pollUart();
-    else if (mode_ == Mode::OneWire && temperaturePending_ && millis() >= temperatureReadyAt_) finishTemperatureRead();
+    if (mode_ == Mode::HdUart && halfDuplexTransmitting_ &&
+        static_cast<int32_t>(millis() - halfDuplexRxAt_) >= 0) finishHalfDuplexTransmit();
+    if (mode_ == Mode::OneWire && oneWireScanActive_) pollOneWireScan();
+    else if (mode_ == Mode::OneWire && temperaturePending_ &&
+             static_cast<int32_t>(millis() - temperatureReadyAt_) >= 0) finishTemperatureRead();
     else if (mode_ == Mode::TwoWire && twoWireRunning_) pollTwoWire();
     else if (mode_ == Mode::Wifi && wifiScanning_) pollWifi();
     else if (mode_ == Mode::Bluetooth && bleScanning_) pollBluetooth();
+    else if (mode_ == Mode::AudioLed && microphoneSampling_) sampleMicrophone();
+    else if (mode_ == Mode::Storage && storageListing_) pollStorage();
     else if (mode_ == Mode::Can && canRunning_) pollCan();
 }
 
@@ -203,7 +211,11 @@ void BitPirateTools::cleanupMode() {
         Wire.end();
         scanActive_ = false;
     }
-    if (mode_ == Mode::Uart || mode_ == Mode::HdUart) Serial1.end();
+    if (mode_ == Mode::Gpio) stopGpioPulse();
+    if (mode_ == Mode::Uart || mode_ == Mode::HdUart) {
+        Serial1.end();
+        halfDuplexTransmitting_ = false;
+    }
     if (mode_ == Mode::Pwm) stopPwm();
     if (mode_ == Mode::Wifi) {
         WiFi.scanDelete();
@@ -224,12 +236,17 @@ void BitPirateTools::cleanupMode() {
     if (mode_ == Mode::AudioLed) {
         M5.Mic.end();
         M5.Speaker.end();
+        microphoneSampling_ = false;
         rgbLedWrite(BoardPins::RgbLed, 0, 0, 0);
     }
-    if (mode_ == Mode::Storage && storageMounted_) {
-        SD.end();
-        SPI.end();
-        storageMounted_ = false;
+    if (mode_ == Mode::Storage) {
+        if (storageRoot_) storageRoot_.close();
+        storageListing_ = false;
+        if (storageMounted_) {
+            SD.end();
+            SPI.end();
+            storageMounted_ = false;
+        }
     }
     if (mode_ == Mode::Can) stopCan();
     if (mode_ == Mode::TwoWire) {
@@ -237,6 +254,8 @@ void BitPirateTools::cleanupMode() {
         twoWireRunning_ = false;
     }
     temperaturePending_ = false;
+    oneWireScanActive_ = false;
+    oneWireBus_.reset();
 
     pins_.releaseAll(PinOwner::Gpio);
     pins_.releaseAll(PinOwner::I2c);
@@ -280,6 +299,7 @@ void BitPirateTools::draw(bool force) {
         case Mode::AudioLed: drawAudioLed(); break;
         case Mode::Storage: drawStorage(); break;
         case Mode::Can: drawCan(); break;
+        case Mode::PinInfo: drawPinInfo(); break;
     }
 
     display.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -287,13 +307,16 @@ void BitPirateTools::draw(bool force) {
     display.printf("%.38s", status_);
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 122);
-    display.print(mode_ == Mode::Menu ? "Arrows/keys + ENTER | TAB page" : "DEL/ESC: back (auto Hi-Z)");
+    display.print(mode_ == Mode::Menu ? "Fn+UP/DOWN | Fn+ENTER | TAB page" : "DEL/ESC: back (auto Hi-Z)");
 }
 
 void BitPirateTools::drawMenu() {
     auto& display = M5.Display;
     const uint8_t first = static_cast<uint8_t>((menuIndex_ / MenuPageSize) * MenuPageSize);
     const uint8_t last = std::min<uint8_t>(MenuItemCount, first + MenuPageSize);
+    display.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    display.setCursor(201, 12);
+    display.printf("%u/3", first / MenuPageSize + 1);
     for (uint8_t index = first; index < last; ++index) {
         const int y = 31 + static_cast<int>(index - first) * 15;
         const bool selected = index == menuIndex_;
@@ -316,19 +339,20 @@ void BitPirateTools::drawGpio() {
 void BitPirateTools::drawI2c() {
     auto& d = M5.Display;
     const char* field = i2cField_ == I2cField::Address ? "ADDR" : (i2cField_ == I2cField::Register ? "REG" : "VALUE");
-    d.setCursor(8, 31); d.printf("G1 SDA G2 SCL %lukHz", config_.i2cFrequency / 1000);
+    d.setCursor(8, 31); d.printf("G1 SDA G2 SCL %lukHz", i2cFrequency_ / 1000);
     d.setCursor(8, 46); d.printf("A:%02X R:%02X V:%02X [%s]", i2cAddress_, i2cRegister_, i2cValue_, field);
     d.setCursor(8, 61); d.printf("Read:");
     for (uint8_t i = 0; i < i2cReadCount_ && i < 6; ++i) d.printf(" %02X", i2cRead_[i]);
     d.setCursor(8, 76); d.print("Scan:");
     for (uint8_t i = 0; i < foundCount_ && i < 6; ++i) d.printf(" %02X", found_[i]);
-    d.setCursor(8, 92); d.print("S scan | R read8 | W write | TAB");
+    d.setCursor(8, 92); d.printf("S scan R read%u W write F speed L len", i2cReadLength_);
 }
 
 void BitPirateTools::drawUart(bool halfDuplex) {
     static constexpr uint32_t BaudRates[] = {1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400};
     auto& d = M5.Display;
-    d.setCursor(8, 29); d.printf("%s %lu 8N1", halfDuplex ? "HD G1" : "RX:G1 TX:G2", BaudRates[uartBaudIndex_]);
+    d.setCursor(8, 29); d.printf("%s %lu 8N1%s", halfDuplex ? "HD G1" : "RX:G1 TX:G2",
+                                BaudRates[uartBaudIndex_], halfDuplexTransmitting_ ? " TX" : "");
     d.setCursor(8, 44); d.printf("RX: %.34s", serialOutput_ + (serialOutputLength_ > 34 ? serialOutputLength_ - 34 : 0));
     d.setCursor(8, 72); d.printf("> %.34s", serialInput_);
     d.setCursor(8, 90); d.print("ENTER send CRLF | TAB baud | C clear");
@@ -430,4 +454,20 @@ void BitPirateTools::drawCan() {
     d.setCursor(8, 59); d.printf("Last %03lX [%u]", canLastId_, canLastLength_);
     d.setCursor(8, 74); for (uint8_t i = 0; i < canLastLength_; ++i) d.printf("%02X ", canLastData_[i]);
     d.setCursor(8, 90); d.print("ENTER run | TAB rate | M mode | T test");
+}
+
+void BitPirateTools::enterPinInfo() {
+    cleanupMode();
+    mode_ = Mode::PinInfo;
+    std::strcpy(status_, "Built-in pins stay protected");
+    draw(true);
+}
+
+void BitPirateTools::drawPinInfo() {
+    auto& d = M5.Display;
+    d.setCursor(8, 29); d.print("G1 GPIO1: SDA / RX / DATA");
+    d.setCursor(8, 44); d.print("G2 GPIO2: SCL / TX / CLOCK");
+    d.setCursor(8, 59); d.print("IR TX: G44   RGB: G21");
+    d.setCursor(8, 74); d.print("microSD: G12/G14/G39/G40");
+    d.setCursor(8, 89); d.print("Logic: 3.3V only; always share GND");
 }

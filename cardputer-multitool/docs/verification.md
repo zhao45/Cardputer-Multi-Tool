@@ -1,25 +1,28 @@
 # Verification report
 
-## 0.2.0 Bit Pirate expansion
+## 0.2.1 repository audit and Bit Pirate hardening
 
-Date: 2026-08-10
+Date: 2026-08-12
 
-Added GPIO ADC/pulse input, I²C register access, configurable UART and
-half-duplex UART, PWM/Servo, built-in IR TX, 1-Wire/DS18x20, passive 2-Wire,
-passive Wi-Fi and
-BLE scans, built-in audio/RGB diagnostics, read-only microSD inspection, and
-CAN/TWAI. External pins are still allocated centrally and restored to Hi-Z on
-exit.
+Re-audited the firmware, Windows Bridge, documentation, build inputs, and
+repository privacy. Added Pin Information, 100/400 kHz I²C selection,
+1/2/4/8-byte register reads and scan timing. GPIO pulse capture, 1-Wire search,
+microphone sampling, UART receive, and microSD directory listing now yield back
+to the UI loop. Wi-Fi and BLE use passive scan settings. Half-duplex UART keeps
+G1 in RX/Hi-Z while idle and only attaches TX for an intentional line send.
+External pins remain centrally allocated and return to Hi-Z on exit.
 
 Final clean checks:
 
 ```text
 PlatformIO firmware build: success
 PlatformIO LittleFS build: success
-RAM:   92,972 / 327,680 bytes (28.4%)
-Flash: 1,615,467 / 3,342,336 bytes (48.3%)
-firmware.bin: 1,615,872 bytes
-firmware SHA-256: 0826ED72235CEEB2C3EF5B0461B9B3E1213E03BAE9F7AB75D991EE6A8C0E433B
+RAM:   93,084 / 327,680 bytes (28.4%)
+Flash: 1,623,519 / 3,342,336 bytes (48.6%)
+firmware.bin: 1,623,920 bytes
+firmware SHA-256: 1F04C4448AE53B0C2AAB501FFD6798AE257DF9B996E2CB97A0A79D03B9C73D65
+firmware.factory.bin: 1,689,456 bytes
+factory SHA-256: E8A62E8E7426394E10CC2ECDC85F5210194A7AE8EA06F5C01C96F0DDB406615B
 littlefs.bin: 1,572,864 bytes
 littlefs SHA-256: 962840D385F8D43DA00ED35DB1226511759CE29CD60934065F73C685134C82C2
 
@@ -28,12 +31,56 @@ python -m unittest discover -s tests -v
 
 python -m compileall -q cardputer_bridge
 passed
+
+editable package metadata: cardputer-bridge 0.2.1
+Start Voice TNT.cmd --check: passed
+voicetnt: protocol registration path check: passed
+JSON parse: config.json, macros.json, windows_bridge/config.json
+passed
 ```
 
-No Cardputer application or ROM download port was present during the final
-check. Only COM1, Bluetooth serial ports, and an unrelated CH343 device on
-COM21 were detected, so no flash was attempted. Hardware acceptance remains
-required for the new GPIO/bus/radio/IR/SD/CAN screens.
+## 2026-08-12 Cardputer ADV hardware check
+
+The user's photograph identified the physical unit as Cardputer ADV. The pinned
+M5Cardputer/M5Unified libraries detect `board_M5CardputerADV` and provide the ADV
+keyboard, display, audio, SD, and RGB board support. The generic Bit Pirate pin
+manager intentionally remains limited to the G1/G2 Grove pins shared by
+Original and ADV; ADV EXT bus pins are not exposed by this release.
+
+The first 0.2.1 image was written as bootloader, partition table, boot_app0,
+firmware, and LittleFS. Esptool verified all five regions. The application then
+re-enumerated on COM12 with USB CDC and HID Keyboard status `OK`. Serial bridge
+auto-discovery selected COM12 and opened it at 921600 baud. A physical Voice TNT
+test captured the ADV microphone, transmitted audio to the Windows Bridge,
+recognized the Mandarin phrase `語音測試成功`, and copied/pasted the result.
+
+The Bit Pirate menu was then observed to flicker. A deterministic source check
+confirmed that `BitPirateTools::tick()` called full-screen `draw(false)` while
+idle. The unconditional redraw was removed, navigation help was changed to
+`Fn+UP/DOWN | Fn+ENTER | TAB page`, and a three-page indicator was added.
+
+The display-fix firmware was rebuilt and written only to application offset
+`0x10000`; LittleFS and the partition table were preserved:
+
+```text
+Target hardware: Cardputer ADV / ESP32-S3 revision v0.2 / 8 MB flash
+Bootloader port: COM9
+Application port: COM12
+RAM:   93,084 / 327,680 bytes (28.4%)
+Flash: 1,623,519 / 3,342,336 bytes (48.6%)
+firmware.bin: 1,623,920 bytes
+firmware SHA-256: 6D51FC8EFEA17720C7AE0AE9B43A9915CC3098547AD781980DE7BB873AE5A5F5
+Flash offset: 0x10000
+Esptool verification: Hash of data verified
+Application USB CDC: COM12, status OK
+Application HID Keyboard: status OK
+LittleFS: preserved during display-fix upload
+```
+
+The user then confirmed on the physical Cardputer ADV that the menu no longer
+flickers and that Fn+Up/Down navigation and page switching work correctly.
+GPIO/bus/IR/SD/CAN electrical behavior still requires the corresponding
+peripheral or receiver.
 
 Date: 2026-07-21
 
@@ -98,8 +145,8 @@ firmware.bin: 702,176 bytes
 firmware SHA-256: 61C779355AFA4E9DCA62EA944F554352550719AB90EE84B5C96C6978A3014E2C
 Flash offset: 0x10000
 Esptool verification: Hash of data verified
-Bootloader: COM9, MAC 28:84:85:75:C9:E0
-Application CDC: COM12, 921600 baud open passed
+Bootloader: detected and accepted by esptool
+Application CDC: re-enumerated and opened at 921600 baud
 Application HID: VID:PID 303A:1001, HID Keyboard Device started
 LittleFS: preserved, not rewritten
 ```
@@ -113,8 +160,9 @@ LittleFS mapping and USB HID delivery to Windows.
 
 - The final two queued microphone chunks (about 40 ms) are intentionally not
   drained on key release in this MVP, keeping the UI loop non-blocking.
-- The 0.2.0 Bit Pirate expansion is build-verified but has not yet been flashed
-  or exercised against physical peripheral devices.
+- The 0.2.1 Bit Pirate expansion is build-verified and flashed to Cardputer ADV;
+  menu navigation, paging, and display flicker are physically verified, while
+  external peripheral tests are still pending.
 - Half-duplex UART compatibility depends on the target's single-wire timing and
   electrical design; RS-485 still requires a transceiver and direction control.
 - BLE scanning, IR protocol/code conventions, SD card compatibility, and CAN

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "display": {
+    "brightness": 128
+  },
+  "voice_tnt": {
+    "sample_rate": 16000,
+    "max_record_seconds": 15,
+    "connection": "usb",
+    "language": "zh-TW"
+  },
+  "bit_pirate": {
+    "auto_hiz_on_exit": true,
+    "i2c_speed": 100000,
+    "uart_baud": 115200
+  }
+}

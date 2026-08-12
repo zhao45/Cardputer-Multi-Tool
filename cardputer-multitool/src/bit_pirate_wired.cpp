@@ -19,6 +19,24 @@ volatile uint32_t gTwoWireShift = 0;
 volatile uint8_t gTwoWireBits = 0;
 portMUX_TYPE gTwoWireMux = portMUX_INITIALIZER_UNLOCKED;
 
+volatile uint8_t gPulsePin = BoardPins::GroveSdaRx;
+volatile uint32_t gPulseRiseUs = 0;
+volatile uint32_t gPulseWidthUs = 0;
+volatile bool gPulseDone = false;
+portMUX_TYPE gPulseMux = portMUX_INITIALIZER_UNLOCKED;
+
+void IRAM_ATTR captureGpioPulse() {
+    const uint32_t now = micros();
+    portENTER_CRITICAL_ISR(&gPulseMux);
+    if (gpio_get_level(static_cast<gpio_num_t>(gPulsePin)) != 0) {
+        gPulseRiseUs = now;
+    } else if (gPulseRiseUs != 0) {
+        gPulseWidthUs = now - gPulseRiseUs;
+        gPulseDone = true;
+    }
+    portEXIT_CRITICAL_ISR(&gPulseMux);
+}
+
 void IRAM_ATTR sampleTwoWireData() {
     portENTER_CRITICAL_ISR(&gTwoWireMux);
     gTwoWireShift = (gTwoWireShift << 1) |
@@ -50,6 +68,7 @@ void BitPirateTools::tickGpio(const BitPirateInput& input) {
     const char key = static_cast<char>(std::toupper(static_cast<unsigned char>(input.key)));
     bool changed = false;
     if (key == 'P') {
+        stopGpioPulse();
         pins_.release(gpioPin_, PinOwner::Gpio);
         gpioPin_ = gpioPin_ == BoardPins::GroveSdaRx ? BoardPins::GroveSclTx : BoardPins::GroveSdaRx;
         if (!pins_.acquire(gpioPin_, PinOwner::Gpio)) {
@@ -60,6 +79,7 @@ void BitPirateTools::tickGpio(const BitPirateInput& input) {
         pins_.setInput(gpioPin_, PinOwner::Gpio);
         changed = true;
     } else if (key == 'M') {
+        stopGpioPulse();
         if (gpioMode_ == GpioMode::Input) {
             gpioMode_ = GpioMode::PullUp;
             pins_.setInput(gpioPin_, PinOwner::Gpio, true);
@@ -102,8 +122,42 @@ const char* BitPirateTools::gpioModeLabel() const {
 }
 
 void BitPirateTools::measureGpioPulse() {
-    gpioPulseUs_ = pulseIn(gpioPin_, HIGH, 100000);
-    std::snprintf(status_, sizeof(status_), gpioPulseUs_ == 0 ? "No HIGH pulse within 100ms" : "HIGH pulse: %lu us", gpioPulseUs_);
+    stopGpioPulse();
+    portENTER_CRITICAL(&gPulseMux);
+    gPulsePin = gpioPin_;
+    gPulseRiseUs = 0;
+    gPulseWidthUs = 0;
+    gPulseDone = false;
+    portEXIT_CRITICAL(&gPulseMux);
+    attachInterrupt(gpioPin_, captureGpioPulse, CHANGE);
+    gpioPulseActive_ = true;
+    gpioPulseDeadline_ = millis() + 100;
+    std::strcpy(status_, "Waiting up to 100ms for HIGH pulse...");
+}
+
+void BitPirateTools::pollGpioPulse() {
+    bool done;
+    uint32_t width;
+    portENTER_CRITICAL(&gPulseMux);
+    done = gPulseDone;
+    width = gPulseWidthUs;
+    portEXIT_CRITICAL(&gPulseMux);
+    if (done) {
+        stopGpioPulse();
+        gpioPulseUs_ = width;
+        std::snprintf(status_, sizeof(status_), "HIGH pulse: %lu us", gpioPulseUs_);
+        draw(true);
+    } else if (static_cast<int32_t>(millis() - gpioPulseDeadline_) >= 0) {
+        stopGpioPulse();
+        gpioPulseUs_ = 0;
+        std::strcpy(status_, "No complete HIGH pulse within 100ms");
+        draw(true);
+    }
+}
+
+void BitPirateTools::stopGpioPulse() {
+    if (gpioPulseActive_) detachInterrupt(gpioPin_);
+    gpioPulseActive_ = false;
 }
 
 void BitPirateTools::enterI2c() {
@@ -115,8 +169,10 @@ void BitPirateTools::enterI2c() {
         std::strcpy(status_, "I2C pins unavailable");
         return;
     }
-    Wire.begin(BoardPins::GroveSdaRx, BoardPins::GroveSclTx, config_.i2cFrequency);
+    i2cFrequency_ = config_.i2cFrequency >= 250000 ? 400000 : 100000;
+    restartI2c();
     foundCount_ = foundTotal_ = i2cReadCount_ = 0;
+    i2cReadLength_ = 8;
     i2cField_ = I2cField::Address;
     std::strcpy(status_, "S scan; TAB selects edit field");
     draw(true);
@@ -142,6 +198,21 @@ void BitPirateTools::tickI2c(const BitPirateInput& input) {
     if (key == 'S' && !scanActive_) startI2cScan();
     else if (key == 'R' && !scanActive_) readI2cRegister();
     else if (key == 'W' && !scanActive_) writeI2cRegister();
+    else if (key == 'F' && !scanActive_) {
+        i2cFrequency_ = i2cFrequency_ == 100000 ? 400000 : 100000;
+        restartI2c();
+        std::snprintf(status_, sizeof(status_), "I2C speed: %lu kHz", i2cFrequency_ / 1000);
+        draw(true);
+    } else if (key == 'L' && !scanActive_) {
+        i2cReadLength_ = i2cReadLength_ == 8 ? 1 : static_cast<uint8_t>(i2cReadLength_ * 2);
+        std::snprintf(status_, sizeof(status_), "Register read length: %u", i2cReadLength_);
+        draw(true);
+    }
+}
+
+void BitPirateTools::restartI2c() {
+    Wire.end();
+    Wire.begin(BoardPins::GroveSdaRx, BoardPins::GroveSclTx, i2cFrequency_);
 }
 
 void BitPirateTools::adjustI2cField(int delta) {
@@ -161,6 +232,7 @@ void BitPirateTools::startI2cScan() {
     foundCount_ = foundTotal_ = 0;
     scanAddress_ = 0x08;
     scanActive_ = true;
+    i2cScanStartedAt_ = millis();
     std::strcpy(status_, "Scanning 0x08-0x77...");
     draw(true);
 }
@@ -174,7 +246,8 @@ void BitPirateTools::scanNextAddress() {
     }
     if (++scanAddress_ > 0x77) {
         scanActive_ = false;
-        std::snprintf(status_, sizeof(status_), "Scan complete: %u device(s)", foundTotal_);
+        std::snprintf(status_, sizeof(status_), "Scan: %u device(s) in %lums",
+                      foundTotal_, millis() - i2cScanStartedAt_);
         draw(true);
     }
 }
@@ -189,7 +262,7 @@ void BitPirateTools::readI2cRegister() {
         draw(true);
         return;
     }
-    const uint8_t received = Wire.requestFrom(i2cAddress_, static_cast<uint8_t>(sizeof(i2cRead_)), true);
+    const uint8_t received = Wire.requestFrom(i2cAddress_, i2cReadLength_, true);
     while (Wire.available() && i2cReadCount_ < sizeof(i2cRead_)) i2cRead_[i2cReadCount_++] = Wire.read();
     std::snprintf(status_, sizeof(status_), "Read %u byte(s) from %02X:%02X", received, i2cAddress_, i2cRegister_);
     draw(true);
@@ -238,11 +311,15 @@ void BitPirateTools::enterUart(bool halfDuplex) {
 void BitPirateTools::restartUart(bool halfDuplex) {
     Serial1.end();
     const int8_t rx = BoardPins::GroveSdaRx;
-    const int8_t tx = halfDuplex ? BoardPins::GroveSdaRx : BoardPins::GroveSclTx;
+    // Half-duplex idles as RX-only/Hi-Z. TX is attached only while a line is
+    // intentionally being sent, preventing continuous drive on a shared wire.
+    const int8_t tx = halfDuplex ? -1 : BoardPins::GroveSclTx;
     Serial1.begin(BaudRates[uartBaudIndex_], SERIAL_8N1, rx, tx);
+    halfDuplexTransmitting_ = false;
 }
 
 void BitPirateTools::tickUart(const BitPirateInput& input, bool halfDuplex) {
+    if (halfDuplexTransmitting_) return;
     if (input.tab) {
         uartBaudIndex_ = static_cast<uint8_t>((uartBaudIndex_ + 1) % (sizeof(BaudRates) / sizeof(BaudRates[0])));
         restartUart(halfDuplex);
@@ -259,14 +336,7 @@ void BitPirateTools::tickUart(const BitPirateInput& input, bool halfDuplex) {
         return;
     }
     if (input.enter) {
-        Serial1.write(reinterpret_cast<const uint8_t*>(serialInput_), serialInputLength_);
-        Serial1.write('\r');
-        Serial1.write('\n');
-        Serial1.flush();
-        serialInputLength_ = 0;
-        serialInput_[0] = '\0';
-        std::strcpy(status_, "Sent with CRLF");
-        draw(true);
+        sendUartLine(halfDuplex);
     } else if (input.key >= 32 && input.key <= 126 && serialInputLength_ < sizeof(serialInput_) - 1) {
         serialInput_[serialInputLength_++] = input.key;
         serialInput_[serialInputLength_] = '\0';
@@ -274,9 +344,46 @@ void BitPirateTools::tickUart(const BitPirateInput& input, bool halfDuplex) {
     }
 }
 
+void BitPirateTools::sendUartLine(bool halfDuplex) {
+    const size_t bytesToSend = serialInputLength_ + 2;
+    if (halfDuplex) {
+        Serial1.end();
+        Serial1.begin(BaudRates[uartBaudIndex_], SERIAL_8N1, -1, BoardPins::GroveSdaRx);
+    }
+    Serial1.write(reinterpret_cast<const uint8_t*>(serialInput_), serialInputLength_);
+    Serial1.write('\r');
+    Serial1.write('\n');
+    serialInputLength_ = 0;
+    serialInput_[0] = '\0';
+    if (halfDuplex) {
+        const uint32_t transmitMs = static_cast<uint32_t>(
+            (bytesToSend * 10ULL * 1000ULL + BaudRates[uartBaudIndex_] - 1) /
+            BaudRates[uartBaudIndex_]);
+        halfDuplexTransmitting_ = true;
+        halfDuplexRxAt_ = millis() + transmitMs + 3;
+        std::strcpy(status_, "Half-duplex TX; RX resumes automatically");
+    } else {
+        // The UART ring buffer transmits in the background; do not block the UI
+        // with Serial.flush().
+        std::strcpy(status_, "Queued with CRLF");
+    }
+    draw(true);
+}
+
+void BitPirateTools::finishHalfDuplexTransmit() {
+    Serial1.flush(false);
+    Serial1.end();
+    pins_.setInput(BoardPins::GroveSdaRx, PinOwner::HdUart);
+    Serial1.begin(BaudRates[uartBaudIndex_], SERIAL_8N1, BoardPins::GroveSdaRx, -1);
+    halfDuplexTransmitting_ = false;
+    std::strcpy(status_, "Half-duplex RX ready (wire is Hi-Z)");
+    draw(true);
+}
+
 void BitPirateTools::pollUart() {
+    if (halfDuplexTransmitting_) return;
     bool changed = false;
-    while (Serial1.available() > 0) {
+    for (uint8_t processed = 0; processed < 64 && Serial1.available() > 0; ++processed) {
         const int value = Serial1.read();
         if (value >= 0) {
             appendSerial(static_cast<char>(value));
@@ -377,6 +484,7 @@ void BitPirateTools::enterOneWire() {
         return;
     }
     pins_.setInput(BoardPins::GroveSdaRx, PinOwner::OneWire, true);
+    oneWireBus_.emplace(BoardPins::GroveSdaRx);
     oneWireCount_ = oneWireTotal_ = 0;
     temperaturePending_ = false;
     temperatureC_ = NAN;
@@ -386,22 +494,31 @@ void BitPirateTools::enterOneWire() {
 
 void BitPirateTools::tickOneWire(const BitPirateInput& input) {
     const char key = static_cast<char>(std::toupper(static_cast<unsigned char>(input.key)));
-    if (input.enter) scanOneWire();
-    else if (key == 'T') startTemperatureRead();
+    if (input.enter && !oneWireScanActive_) scanOneWire();
+    else if (key == 'T' && !oneWireScanActive_ && !temperaturePending_) startTemperatureRead();
 }
 
 void BitPirateTools::scanOneWire() {
-    OneWire bus(BoardPins::GroveSdaRx);
-    uint8_t address[8];
     oneWireCount_ = oneWireTotal_ = 0;
-    bus.reset_search();
-    while (bus.search(address)) {
-        if (OneWire::crc8(address, 7) != address[7]) continue;
+    oneWireBus_->reset_search();
+    oneWireScanActive_ = true;
+    std::strcpy(status_, "1-Wire scan running...");
+    draw(true);
+}
+
+void BitPirateTools::pollOneWireScan() {
+    uint8_t address[8];
+    if (!oneWireBus_ || !oneWireBus_->search(address)) {
+        oneWireScanActive_ = false;
+        std::snprintf(status_, sizeof(status_), "1-Wire scan: %u valid ROM(s)", oneWireTotal_);
+        draw(true);
+        return;
+    }
+    if (OneWire::crc8(address, 7) == address[7]) {
         ++oneWireTotal_;
         if (oneWireCount_ < 4) std::memcpy(oneWireAddresses_[oneWireCount_++], address, 8);
+        draw(false);
     }
-    std::snprintf(status_, sizeof(status_), "1-Wire scan: %u valid ROM(s)", oneWireTotal_);
-    draw(true);
 }
 
 void BitPirateTools::startTemperatureRead() {
@@ -419,10 +536,9 @@ void BitPirateTools::startTemperatureRead() {
         return;
     }
     if (index != 0) std::swap(oneWireAddresses_[0], oneWireAddresses_[index]);
-    OneWire bus(BoardPins::GroveSdaRx);
-    bus.reset();
-    bus.select(oneWireAddresses_[0]);
-    bus.write(0x44, 1);
+    oneWireBus_->reset();
+    oneWireBus_->select(oneWireAddresses_[0]);
+    oneWireBus_->write(0x44, 1);
     temperaturePending_ = true;
     temperatureReadyAt_ = millis() + 750;
     std::strcpy(status_, "Temperature conversion running...");
@@ -431,12 +547,16 @@ void BitPirateTools::startTemperatureRead() {
 
 void BitPirateTools::finishTemperatureRead() {
     temperaturePending_ = false;
-    OneWire bus(BoardPins::GroveSdaRx);
     uint8_t data[9];
-    bus.reset();
-    bus.select(oneWireAddresses_[0]);
-    bus.write(0xBE);
-    for (uint8_t i = 0; i < 9; ++i) data[i] = bus.read();
+    if (!oneWireBus_) {
+        std::strcpy(status_, "1-Wire bus unavailable");
+        draw(true);
+        return;
+    }
+    oneWireBus_->reset();
+    oneWireBus_->select(oneWireAddresses_[0]);
+    oneWireBus_->write(0xBE);
+    for (uint8_t i = 0; i < 9; ++i) data[i] = oneWireBus_->read();
     if (OneWire::crc8(data, 8) != data[8]) {
         std::strcpy(status_, "Temperature CRC error");
         draw(true);
@@ -635,6 +755,6 @@ void BitPirateTools::transmitCanTestFrame() {
     message.identifier = 0x123;
     message.data_length_code = 8;
     for (uint8_t i = 0; i < 8; ++i) message.data[i] = i;
-    const esp_err_t result = twai_transmit(&message, pdMS_TO_TICKS(20));
+    const esp_err_t result = twai_transmit(&message, 0);
     std::strcpy(status_, result == ESP_OK ? "Sent test frame 123:00..07" : "CAN transmit failed");
 }

@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 import sys
 
+from . import __version__
 from .audio_receiver import AudioReceiver
 from .config import BridgeConfig
 from .protocol import MessageType, Packet
@@ -37,7 +38,8 @@ class Bridge:
     def _handle(self, packet: Packet) -> None:
         try:
             if packet.message_type is MessageType.HELLO:
-                self.transport.send(MessageType.HELLO_ACK, 0, b"Windows Bridge 0.2.0")
+                version = f"Windows Bridge {__version__}".encode("ascii")
+                self.transport.send(MessageType.HELLO_ACK, 0, version)
             elif packet.message_type is MessageType.PING:
                 self.transport.send(MessageType.PONG, packet.request_id)
             elif packet.message_type is MessageType.AUDIO_BEGIN:

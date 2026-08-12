@@ -1,12 +1,13 @@
 # Cardputer Multi-Tool
 
-這是以 M5Stack Cardputer Original 為目標的多功能韌體，目前包含三條主要流程：
+這是支援 M5Stack Cardputer Original 與 Cardputer ADV 的多功能韌體。目前實機
+開發與驗證裝置為 **Cardputer ADV**，包含三條主要流程：
 
 - **Voice TNT**：按住 Space 錄音，以 16 kHz/16-bit mono PCM 分段送到 Windows，
   由 faster-whisper 辨識後貼到目前視窗。
 - **Macro Pad**：使用 USB HID 與 LittleFS JSON 執行文字、按鍵、Hotkey、
   非阻塞 Sequence，內附 Codex 與 Windows Profile。
-- **Bit Pirate Tools**：整合原版 Cardputer 可安全使用的有線工具、內建硬體診斷，
+- **Bit Pirate Tools**：整合兩款 Cardputer 目前可安全共用的有線工具、內建硬體診斷，
   以及被動 Wi-Fi/BLE 掃描；所有外接 GPIO 模式共用集中式資源管理與自動 Hi-Z。
 
 一般使用者請先閱讀 [繁體中文操作說明](docs/操作說明.md)。原始需求與設計決策見
@@ -28,9 +29,14 @@
 | Windows protocol/WAV/config 自動測試 | 已實作 |
 | Wi-Fi Voice、Bluetooth HID | 尚未實作 |
 
+上述 Bit Pirate 工具已通過自動建置並燒錄到 Cardputer ADV；選單、USB、Voice TNT
+與無外設功能可在本機逐項驗證。I²C、UART、CAN 等電氣接線與協定相容性仍需使用
+對應外設驗收。詳細狀態以
+[驗證紀錄](docs/verification.md) 為準。
+
 ## 硬體與安全
 
-- M5Stack Cardputer Original
+- M5Stack Cardputer ADV（目前實機驗證裝置）或 Cardputer Original
 - 具資料傳輸能力的 USB-C 線
 - Windows 10/11 與 Python 3.11（只有 Voice TNT 需要）
 - 外接工具只使用 Grove G1/G2，邏輯電壓為 3.3 V
@@ -51,14 +57,18 @@ pio run -e cardputer -t uploadfs
 pio run -e cardputer -t upload
 ```
 
+若已由 VS Code 安裝 PlatformIO，但 PowerShell 顯示找不到 `pio`，可把上述指令的
+`pio` 換成 `& "$env:USERPROFILE\.platformio\penv\Scripts\platformio.exe"`。
+
 `uploadfs` 會上傳 `data/config.json` 與 `data/macros.json`。第一次燒錄或 JSON
 有修改時才需要上傳 filesystem。若連接埠無法自動選擇：
 
 ```powershell
-pio run -e cardputer -t upload --upload-port COM12
+pio run -e cardputer -t upload --upload-port COM5
 ```
 
-請先重新列出連接埠，不要直接沿用範例中的 COM12，也不要誤選其他 USB 序列裝置。
+請將範例中的 `COM5` 換成當下偵測到的 Cardputer 連接埠，不要沿用舊編號，
+也不要誤選其他 USB 序列裝置。
 
 ## 安裝 Windows Bridge
 
@@ -87,8 +97,9 @@ python -m cardputer_bridge
 
 ### Bit Pirate Tools
 
-主選單選 `3 Bit Pirate`。按住 Fn 再按方向鍵選擇，放開後按 Enter 開啟；
-也可直接按畫面左側的 `1`–`9`、`A`–`D`。Tab 切換選單頁面。
+主選單選 `3 Bit Pirate`。選單右上角會顯示目前頁碼。按住 `Fn` 再按方向鍵上／下
+選擇，並以 `Fn + Enter` 開啟；也可直接按畫面左側的 `1`–`9`、`A`–`E`。
+`Tab` 切換選單頁面。選單只在內容改變時重畫，避免 LCD 持續閃爍。
 
 | 鍵 | 工具 |
 |---|---|
@@ -105,6 +116,7 @@ python -m cardputer_bridge
 | `B` | microSD 容量與根目錄檢視 |
 | `C` | CAN/TWAI 接收與測試訊框 |
 | `D` | 被動 2-Wire clock/data monitor |
+| `E` | G1/G2 與內建硬體腳位資訊 |
 
 任何子工具按 Esc/Del 都會先停止 peripheral、釋放資源並讓外接腳位回到 Hi-Z。
 
@@ -128,8 +140,10 @@ python -m compileall -q cardputer_bridge
 
 ## 未納入的上游功能
 
-這不是將 ESP32 Bit Pirate 原始碼整包搬入。Cardputer Original 對外只有 G1/G2，
-因此需要三個以上同時可控 GPIO 的 SPI、3-Wire、JTAG、多通道邏輯分析等模式無法安全提供。
+這不是將 ESP32 Bit Pirate 原始碼整包搬入。目前通用安全層只開放 Original 與 ADV
+共同的 Grove G1/G2；ADV 雖另有 14-pin EXT，但包含與內建硬體共用的腳位，尚未納入
+一般工具。因此需要三個以上獨占 GPIO 的 SPI、3-Wire、JTAG、多通道邏輯分析等模式
+目前不提供。
 CC1101、NRF24、RFID、LoRa、Ethernet、FM、CELL、Expander 等功能還需要原機沒有的外接模組，也未放入
 通用韌體。Wi-Fi/BLE 目前只做被動掃描，不提供干擾、欺騙或未授權測試功能。
 

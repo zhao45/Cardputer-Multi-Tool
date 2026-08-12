@@ -50,14 +50,15 @@
 
 ## 3.2 預設硬體版本
 
-本規格預設使用：
+原始 MVP 規格預設使用：
 
 - **M5Stack Cardputer 原版**
-- 非 Cardputer ADV
 - 暫時不依賴額外 GPIO 擴充板
 - microSD 為選用，但巨集設定檔功能應預留支援
 
-若實際硬體為 Cardputer ADV，應保留 board abstraction，避免將接腳寫死在應用層。
+目前實際開發與驗證裝置已確認為 **Cardputer ADV**。實作透過 M5Cardputer/M5Unified
+board detection 支援 Original 與 ADV；一般 Bit Pirate 工具只開放兩款共同的 Grove
+G1/G2。ADV 的 EXT 2.54-14P bus 暫未作為通用 GPIO，避免與內建硬體共用腳位衝突。
 
 ---
 
@@ -1676,7 +1677,7 @@ Cardputer 端：
 
 # 22. 已知限制
 
-- Cardputer 原版外接 GPIO 數量有限
+- 目前 Original／ADV 通用安全層只開放 Grove G1/G2；ADV EXT bus 尚未納入
 - 完整 ESP32 Bit Pirate 功能無法全部直接移植
 - USB HID 與 USB Serial 同時使用可能需 TinyUSB Composite Device
 - 中文文字不適合直接使用 HID 逐字輸入，建議由 Windows Bridge 使用剪貼簿貼上
@@ -1711,7 +1712,7 @@ Cardputer 端：
 在使用者沒有另外指定前，開發 Agent 應採用以下決策：
 
 ```text
-Target Board: M5Stack Cardputer Original
+Target Board: M5Stack Cardputer ADV (validated) + Original (compatible target)
 Firmware Framework: PlatformIO + Arduino
 Language: C++17
 Windows Bridge: Python 3.11
@@ -1862,10 +1863,10 @@ Cardputer Multi-Tool 是一套將 M5Stack Cardputer 整合為語音輸入終端�
 
 ---
 
-# 29. 目前實作狀態（0.2.0）
+# 29. 目前實作狀態（0.2.1）
 
-本節記錄實際韌體範圍；前面各章仍保留原始需求與第一版里程碑。0.2.0 已將
-Cardputer Original 本身可用，或只需 G1/G2 與簡單收發器即可使用的 Bit Pirate
+本節記錄實際韌體範圍；前面各章仍保留原始需求與第一版里程碑。0.2.1 已將
+Cardputer Original／ADV 本身可用，或只需 G1/G2 與簡單收發器即可使用的 Bit Pirate
 能力納入同一套資源管理：
 
 ```text
@@ -1882,19 +1883,23 @@ Passive BLE Advertisement Scan
 Built-in Microphone / Speaker / RGB Diagnostics
 Read-only microSD Inspection
 CAN / TWAI（需外接 3.3V CAN transceiver）
+Pin Information（G1/G2 與受保護內建腳位）
 ```
 
 所有使用 G1/G2 的模式皆為互斥，離開時自動停止 peripheral 並回復 Hi-Z。2-Wire
 只做不驅動匯流排的 raw edge monitor；CAN 預設 Listen-only；Wi-Fi/BLE 只做被動
-掃描；microSD 只做唯讀資訊與根目錄檢視。
+掃描；microSD 只做唯讀資訊與根目錄檢視。Half-duplex UART 等待接收時不掛接 TX，
+只有送出資料期間暫時驅動 G1，送完自動恢復 RX/Hi-Z。
 
-下列 ESP32 Bit Pirate 上游類別未放入 Cardputer Original 通用韌體：
+下列 ESP32 Bit Pirate 上游類別未放入 Cardputer Original／ADV 通用韌體：
 
-- SPI、3-Wire、JTAG、logic analyzer：對外只有 G1/G2，無法安全配置足夠腳位。
+- SPI、3-Wire、JTAG、logic analyzer：目前安全層只開放共同的 Grove G1/G2；ADV EXT bus 尚未開放，無法安全配置足夠獨占腳位。
 - CC1101、NRF24、RFID、LoRa、Ethernet、FM、CELL、Expander 等：需要 Cardputer 原機沒有的外接模組，且多數還需要更多訊號腳位。
 - USB flash programmer、mass-storage 與其他動態 USB adapter：會與現有 USB CDC + HID composite 架構衝突。
 - Wi-Fi/BLE 干擾、欺騙、sniffing 或其他未授權測試功能：不屬於本專案安全範圍。
 - IR learning：Cardputer 只有內建 IR 發射功能，沒有對應的內建接收器。
 
 Wi-Fi Voice TNT 與 Bluetooth HID 仍未實作；Voice TNT 使用 USB Serial，Macro Pad
-使用 USB HID。0.2.0 功能已通過韌體編譯，仍需以實際外接裝置逐項完成硬體驗收。
+使用 USB HID。0.2.1 已在 Cardputer ADV 完成編譯、燒錄、USB、Voice TNT，以及 Bit
+Pirate 選單上下操作、換頁與防閃爍實機驗證；需要 I²C/UART/CAN 等外設的功能仍須
+逐項完成硬體驗收。

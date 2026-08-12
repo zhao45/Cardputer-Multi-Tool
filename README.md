@@ -11,9 +11,9 @@
 | [`docs`](docs) | 跨專案需求與設計規格 | 查規格時 |
 | [`references`](references) | 第三方專案的外部連結，不保存其完整原始碼 | 開發參考時 |
 | [`archives`](archives) | 原始 ZIP 與早期備份 | 通常不需要 |
-| `.agents` | Cardputer 燒錄與除錯 Skill | Codex 使用 |
 
-`.git`、`.gitignore`、`.codex` 是版本控制與本機工具設定，請保留在根目錄。
+`.git` 與 `.gitignore` 是版本控制設定，請保留在根目錄。本機的虛擬環境、
+建置輸出與個人開發工具不會提交到 GitHub。
 
 ## 常用入口
 
@@ -22,5 +22,5 @@
 - [主專案 README](cardputer-multitool/README.md)
 - [啟動 Voice TNT](cardputer-multitool/Start%20Voice%20TNT.cmd)
 
-> 為了維持已註冊的 `voicetnt:` 路徑與既有燒錄指令，主專案仍固定放在
-> `C:\Users\z3145\Desktop\m5stack\cardputer-multitool`。
+專案可放在任意資料夾。若移動專案，請重新執行 `Register Voice TNT Protocol.cmd`，
+讓目前 Windows 使用者的 `voicetnt:` 協定更新到新位置。

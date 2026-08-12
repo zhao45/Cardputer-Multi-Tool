@@ -1,4 +1,0 @@
-faster-whisper<2,>=1.1
-pyserial<4,>=3.5
-pyperclip<2,>=1.9
-pynput<2,>=1.7

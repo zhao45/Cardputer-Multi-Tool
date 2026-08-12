@@ -72,7 +72,8 @@ void BitPirateTools::tickWifi(const BitPirateInput& input) {
 void BitPirateTools::startWifiScan() {
     WiFi.scanDelete();
     wifiCount_ = 0;
-    const int16_t result = WiFi.scanNetworks(true, true, false, 120);
+    // Passive scans do not transmit probe requests to nearby access points.
+    const int16_t result = WiFi.scanNetworks(true, true, true, 120);
     if (result == WIFI_SCAN_FAILED) {
         std::strcpy(status_, "Wi-Fi scan failed to start");
         return;
@@ -113,7 +114,9 @@ void BitPirateTools::enterBluetooth() {
     bleInitialized_ = true;
     BLEScan* scan = BLEDevice::getScan();
     if (scan != nullptr) {
-        scan->setActiveScan(true);
+        // Passive BLE scanning receives advertisements without sending scan
+        // requests to advertisers.
+        scan->setActiveScan(false);
         scan->setInterval(80);
         scan->setWindow(60);
     }

@@ -2,5 +2,5 @@
 .venv/
 __pycache__/
 *.pyc
+*.egg-info/
 windows_bridge/audio/
-

@@ -1,2 +1,0 @@
-[console_scripts]
-cardputer-bridge = cardputer_bridge.main:main

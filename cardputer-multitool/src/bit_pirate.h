@@ -1,11 +1,15 @@
 #pragma once
 
 #include <Arduino.h>
+#include <FS.h>
+#include <OneWire.h>
 #include <Wire.h>
+#include <optional>
 
 #include <app_config.h>
 #include <board_pins.h>
 
+// One edge-triggered Cardputer keyboard event delivered to BitPirateTools.
 struct BitPirateInput {
     char key = 0;
     bool enter = false;
@@ -16,6 +20,7 @@ struct BitPirateInput {
     bool right = false;
 };
 
+// Exclusive owner of a Cardputer pin while a Bit Pirate mode is active.
 enum class PinOwner : uint8_t {
     Free,
     Gpio,
@@ -82,6 +87,7 @@ private:
         AudioLed,
         Storage,
         Can,
+        PinInfo,
     };
     enum class GpioMode : uint8_t { Input, PullUp, PullDown, Output };
     enum class PwmKind : uint8_t { Pwm, Servo };
@@ -96,12 +102,15 @@ private:
     void tickGpio(const BitPirateInput& input);
     const char* gpioModeLabel() const;
     void measureGpioPulse();
+    void pollGpioPulse();
+    void stopGpioPulse();
 
     void enterI2c();
     void tickI2c(const BitPirateInput& input);
     void startI2cScan();
     void scanNextAddress();
     void adjustI2cField(int delta);
+    void restartI2c();
     void readI2cRegister();
     void writeI2cRegister();
 
@@ -109,6 +118,8 @@ private:
     void tickUart(const BitPirateInput& input, bool halfDuplex);
     void pollUart();
     void restartUart(bool halfDuplex);
+    void sendUartLine(bool halfDuplex);
+    void finishHalfDuplexTransmit();
     void appendSerial(char value);
 
     void enterPwm();
@@ -123,6 +134,7 @@ private:
     void enterOneWire();
     void tickOneWire(const BitPirateInput& input);
     void scanOneWire();
+    void pollOneWireScan();
     void startTemperatureRead();
     void finishTemperatureRead();
 
@@ -149,6 +161,9 @@ private:
     void enterStorage();
     void tickStorage(const BitPirateInput& input);
     void inspectStorage();
+    void pollStorage();
+
+    void enterPinInfo();
 
     void enterCan();
     void tickCan(const BitPirateInput& input);
@@ -170,6 +185,7 @@ private:
     void drawAudioLed();
     void drawStorage();
     void drawCan();
+    void drawPinInfo();
 
     const AppConfig& config_;
     PinManager pins_;
@@ -181,6 +197,8 @@ private:
     bool gpioValue_ = false;
     uint16_t gpioAnalog_ = 0;
     uint32_t gpioPulseUs_ = 0;
+    bool gpioPulseActive_ = false;
+    uint32_t gpioPulseDeadline_ = 0;
 
     bool scanActive_ = false;
     uint8_t scanAddress_ = 0x08;
@@ -193,12 +211,17 @@ private:
     uint8_t i2cValue_ = 0x00;
     uint8_t i2cRead_[8]{};
     uint8_t i2cReadCount_ = 0;
+    uint8_t i2cReadLength_ = 8;
+    uint32_t i2cFrequency_ = 100000;
+    uint32_t i2cScanStartedAt_ = 0;
 
     char serialInput_[49]{};
     size_t serialInputLength_ = 0;
     char serialOutput_[129]{};
     size_t serialOutputLength_ = 0;
     uint8_t uartBaudIndex_ = 7;
+    bool halfDuplexTransmitting_ = false;
+    uint32_t halfDuplexRxAt_ = 0;
 
     PwmKind pwmKind_ = PwmKind::Pwm;
     uint8_t pwmPin_ = BoardPins::GroveSdaRx;
@@ -212,8 +235,10 @@ private:
     uint8_t irBits_ = 32;
 
     uint8_t oneWireAddresses_[4][8]{};
+    std::optional<OneWire> oneWireBus_;
     uint8_t oneWireCount_ = 0;
     uint8_t oneWireTotal_ = 0;
+    bool oneWireScanActive_ = false;
     bool temperaturePending_ = false;
     uint32_t temperatureReadyAt_ = 0;
     float temperatureC_ = NAN;
@@ -240,10 +265,16 @@ private:
 
     uint16_t microphoneLevel_ = 0;
     uint8_t diagnosticLedIndex_ = 0;
+    bool microphoneSampling_ = false;
+    uint8_t microphoneQueueIndex_ = 0;
+    uint8_t microphoneQueuedBuffers_ = 0;
+    int16_t microphonePcm_[3][320]{};
 
     char storageEntry_[5][25]{};
     uint8_t storageEntryCount_ = 0;
     bool storageMounted_ = false;
+    bool storageListing_ = false;
+    File storageRoot_;
     uint64_t storageTotalBytes_ = 0;
     uint64_t storageUsedBytes_ = 0;
 

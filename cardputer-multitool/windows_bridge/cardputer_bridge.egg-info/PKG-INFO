@@ -1,9 +1,0 @@
-Metadata-Version: 2.4
-Name: cardputer-bridge
-Version: 0.2.0
-Summary: Windows USB voice bridge for Cardputer Multi-Tool
-Requires-Python: >=3.11
-Requires-Dist: faster-whisper<2,>=1.1
-Requires-Dist: pyserial<4,>=3.5
-Requires-Dist: pyperclip<2,>=1.9
-Requires-Dist: pynput<2,>=1.7

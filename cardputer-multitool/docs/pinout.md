@@ -1,7 +1,12 @@
-# Cardputer Original 腳位與安全限制
+# Cardputer Original／ADV 腳位與安全限制
 
-Cardputer Original 對外只提供 Grove G1/G2。`PinManager` 會讓所有外接工具獨占
-所需腳位；切換或離開子工具時會停止 peripheral、清除 pull、改回 `INPUT` 並釋放資源。
+目前韌體同時支援 Cardputer Original 與 Cardputer ADV，並只把兩款共同的 Grove
+G1/G2 開放給一般 Bit Pirate 工具。`PinManager` 會讓所有外接工具獨占所需腳位；
+切換或離開子工具時會停止 peripheral、清除 pull、改回 `INPUT` 並釋放資源。
+
+Cardputer ADV 另有 EXT 2.54-14P expansion bus，但部分訊號與鍵盤、音訊或 microSD
+等內建硬體共用；目前版本不把 EXT 腳位開放成一般 GPIO，以免衝突。下表只列目前
+韌體實際會操作的安全範圍。
 
 ## Grove 外接腳位
 
@@ -18,13 +23,13 @@ Cardputer Original 對外只提供 Grove G1/G2。`PinManager` 會讓所有外接
 |---|---:|---|
 | microSD CS | 12 | 只由 SD 檢視工具使用 |
 | microSD MOSI | 14 | 只由 SD 檢視工具使用 |
-| RGB LED | 21 | 只由內建診斷工具使用 |
+| RGB LED data | 21 | 只由內建診斷工具使用；ADV 的 LED 電源控制由官方 board support 處理 |
 | microSD MISO | 39 | 只由 SD 檢視工具使用 |
 | microSD SCK | 40 | 只由 SD 檢視工具使用 |
 | Infrared TX | 44 | 只由 IR TX 工具使用 |
 
-其他 Cardputer 內部 GPIO 屬於鍵盤、顯示器、音訊、USB 或系統用途，不對 Bit Pirate
-通用工具開放。這也是 SPI、3-Wire、JTAG、邏輯分析等多腳位模式未納入的主要原因。
+其他 Cardputer 內部 GPIO 與 ADV EXT bus 目前不對 Bit Pirate 通用工具開放。這是
+SPI、3-Wire、JTAG、邏輯分析等多腳位模式尚未納入的主要原因。
 
 ## 接線範例
 
@@ -32,7 +37,7 @@ Cardputer Original 對外只提供 Grove G1/G2。`PinManager` 會讓所有外接
 |---|---|---|---|
 | I²C | SDA | SCL | 共地，確認適當上拉 |
 | UART | 目標 TX | 目標 RX | 共地，3.3 V TTL，TX/RX 交叉 |
-| Half-duplex | 單線 RX/TX | 不使用 | 共地，不等於 RS-485 |
+| Half-duplex | 單線 RX/TX | 不使用 | RX 時為 Hi-Z，送出時才暫時驅動；共地，不等於 RS-485 |
 | 1-Wire | DATA | 不使用 | DATA 用 4.7 kΩ 上拉到 3.3 V |
 | CAN/TWAI | transceiver RXD | transceiver TXD | 必須外接 3.3 V transceiver、共地、正確終端 |
 | Passive 2-Wire | DATA | CLOCK | 共地；兩腳皆為輸入，目標提供 pull-up |

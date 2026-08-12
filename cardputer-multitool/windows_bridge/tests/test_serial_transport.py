@@ -18,11 +18,11 @@ def port(device: str, description: str, vid: int | None = None, pid: int | None 
 class SerialPortSelectionTests(unittest.TestCase):
     def test_prefers_cardputer_usb_id_over_other_usb_serial_devices(self) -> None:
         ports = [
-            port("COM21", "USB-Enhanced-SERIAL CH343", 0x1A86, 0x55D3),
-            port("COM12", "USB Serial Device", 0x303A, 0x1001),
+            port("COM7", "USB-Enhanced-SERIAL CH343", 0x1A86, 0x55D3),
+            port("COM42", "USB Serial Device", 0x303A, 0x1001),
         ]
 
-        self.assertEqual(select_serial_port(ports), "COM12")
+        self.assertEqual(select_serial_port(ports), "COM42")
 
     def test_uses_named_esp32_device_when_usb_id_is_unavailable(self) -> None:
         ports = [

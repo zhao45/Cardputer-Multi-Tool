@@ -100,7 +100,7 @@ void BitPirateTools::tickAudioLed(const BitPirateInput& input) {
         std::strcpy(status_, "Played 880Hz test tone");
         draw(true);
     } else if (key == 'M') {
-        sampleMicrophone();
+        if (!microphoneSampling_) sampleMicrophone();
     } else if (key == 'L') {
         diagnosticLedIndex_ = static_cast<uint8_t>((diagnosticLedIndex_ + 1) % 5);
         setDiagnosticLed(diagnosticLedIndex_);
@@ -111,27 +111,36 @@ void BitPirateTools::tickAudioLed(const BitPirateInput& input) {
 
 void BitPirateTools::sampleMicrophone() {
     constexpr size_t Samples = 320;
-    static int16_t pcm[3][Samples];
-    M5.Speaker.end();
-    if (!M5.Mic.begin()) {
-        std::strcpy(status_, "Microphone init failed");
+    if (!microphoneSampling_) {
+        M5.Speaker.end();
+        if (!M5.Mic.begin()) {
+            std::strcpy(status_, "Microphone init failed");
+            draw(true);
+            return;
+        }
+        microphoneQueueIndex_ = 0;
+        microphoneQueuedBuffers_ = 0;
+        microphoneSampling_ = true;
+        std::strcpy(status_, "Sampling microphone...");
         draw(true);
         return;
     }
-    bool queued = true;
-    for (uint8_t i = 0; i < 3; ++i) {
-        queued = queued && M5.Mic.record(pcm[i], Samples, 16000);
-        delay(25);
+
+    if (!M5.Mic.record(microphonePcm_[microphoneQueueIndex_], Samples, 16000)) {
+        return;
     }
+    microphoneQueueIndex_ = static_cast<uint8_t>((microphoneQueueIndex_ + 1) % 3);
+    if (microphoneQueuedBuffers_ < 2) {
+        ++microphoneQueuedBuffers_;
+        return;
+    }
+
+    int16_t* completed = microphonePcm_[microphoneQueueIndex_];
     M5.Mic.end();
-    if (!queued) {
-        std::strcpy(status_, "Microphone capture failed");
-        draw(true);
-        return;
-    }
+    microphoneSampling_ = false;
     int32_t peak = 0;
     for (size_t i = 0; i < Samples; ++i) {
-        const int32_t sample = pcm[0][i];
+        const int32_t sample = completed[i];
         peak = std::max<int32_t>(peak, sample < 0 ? -sample : sample);
     }
     microphoneLevel_ = static_cast<uint16_t>(std::min<int32_t>(100, peak * 100 / 32767));
@@ -159,6 +168,7 @@ void BitPirateTools::enterStorage() {
         }
     }
     storageMounted_ = false;
+    storageListing_ = false;
     storageEntryCount_ = 0;
     storageTotalBytes_ = storageUsedBytes_ = 0;
     std::strcpy(status_, "ENTER mounts microSD read-only");
@@ -166,11 +176,12 @@ void BitPirateTools::enterStorage() {
 }
 
 void BitPirateTools::tickStorage(const BitPirateInput& input) {
-    if (input.enter) inspectStorage();
+    if (input.enter && !storageListing_) inspectStorage();
 }
 
 void BitPirateTools::inspectStorage() {
     if (storageMounted_) {
+        if (storageRoot_) storageRoot_.close();
         SD.end();
         SPI.end();
         storageMounted_ = false;
@@ -185,18 +196,30 @@ void BitPirateTools::inspectStorage() {
     storageTotalBytes_ = SD.totalBytes();
     storageUsedBytes_ = SD.usedBytes();
     storageEntryCount_ = 0;
-    File root = SD.open("/");
-    if (root && root.isDirectory()) {
-        File entry = root.openNextFile();
-        while (entry && storageEntryCount_ < 5) {
-            std::snprintf(storageEntry_[storageEntryCount_], sizeof(storageEntry_[storageEntryCount_]),
-                          "%c %.21s", entry.isDirectory() ? 'D' : 'F', entry.name());
-            ++storageEntryCount_;
-            entry.close();
-            entry = root.openNextFile();
-        }
-        root.close();
+    storageRoot_ = SD.open("/");
+    if (!storageRoot_ || !storageRoot_.isDirectory()) {
+        std::strcpy(status_, "microSD root directory unavailable");
+        draw(true);
+        return;
     }
+    storageListing_ = true;
+    std::strcpy(status_, "microSD mounted; listing root...");
+    draw(true);
+}
+
+void BitPirateTools::pollStorage() {
+    File entry = storageRoot_.openNextFile();
+    if (entry && storageEntryCount_ < 5) {
+        std::snprintf(storageEntry_[storageEntryCount_], sizeof(storageEntry_[storageEntryCount_]),
+                      "%c %.21s", entry.isDirectory() ? 'D' : 'F', entry.name());
+        ++storageEntryCount_;
+        entry.close();
+        draw(false);
+        return;
+    }
+    if (entry) entry.close();
+    storageRoot_.close();
+    storageListing_ = false;
     std::snprintf(status_, sizeof(status_), "microSD mounted; %u root entries shown", storageEntryCount_);
     draw(true);
 }

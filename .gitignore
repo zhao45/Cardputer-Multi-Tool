@@ -31,5 +31,5 @@ Desktop.ini
 # macOS
 .DS_Store
 
-# Local runtime configuration
-**/data/config.json
+# Python packaging output
+**/*.egg-info/

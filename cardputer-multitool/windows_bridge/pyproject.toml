@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cardputer-bridge"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Windows USB voice bridge for Cardputer Multi-Tool"
 requires-python = ">=3.11"
 dependencies = [
@@ -20,3 +20,6 @@ cardputer-bridge = "cardputer_bridge.main:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["cardputer_bridge*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "cardputer_bridge.__version__"}

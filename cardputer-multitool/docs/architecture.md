@@ -1,7 +1,7 @@
 # 系統架構
 
 ```text
-M5 Cardputer
+M5 Cardputer Original / ADV
   App / screen state machine
     VoiceTnt -> fixed audio buffers -> VTNT packets -> USB CDC
     MacroPad -> LittleFS JSON actions -> USB HID keyboard
@@ -34,9 +34,14 @@ microSD 腳位只能分配給對應的內建功能，其他系統 GPIO 永不開
 先停止 UART、I²C、PWM、CAN、BLE、SD、音訊等資源，再讓外接腳位回到 Hi-Z。
 
 UI loop 維持非阻塞：I²C 每次 tick 掃一個位址、Wi-Fi/BLE 使用非同步掃描、
-1-Wire 溫度轉換用 deadline 等待、CAN/UART 每次只取有限資料。麥克風錄音使用三個
+GPIO pulse 使用中斷與 deadline、1-Wire ROM 每次只搜尋一筆、溫度轉換用 deadline
+等待、CAN/UART/microSD 目錄每次只取有限資料。麥克風診斷分次取樣；Voice 錄音使用三個
 固定 buffer，Macro sequence 也逐步執行，不把完整錄音或大型動態資料留在 RAM。
 
-未納入的上游模式由硬體邊界而非選單決定：Cardputer Original 對外只有兩個 GPIO，
-不足以安全提供 SPI、3-Wire、JTAG、logic analyzer 等模式；特定 RF/Ethernet/RFID
-功能又依賴原機沒有的外接晶片。Wi-Fi/BLE 僅做被動掃描。
+未納入的上游模式由目前安全邊界而非選單決定：通用韌體只開放兩款共同的 Grove
+G1/G2。ADV 雖有額外 EXT bus，但目前不開放共用內建腳位，所以仍不足以安全提供
+SPI、3-Wire、JTAG、logic analyzer 等模式；特定 RF/Ethernet/RFID 功能也依賴外接
+晶片。Wi-Fi/BLE 僅做被動掃描。
+
+Bit Pirate 選單採事件驅動重畫：只有按鍵、狀態或掃描資料改變時才刷新畫面，避免
+週期性 `fillScreen()` 造成 LCD 閃爍。
