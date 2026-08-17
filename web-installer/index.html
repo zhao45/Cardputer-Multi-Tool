@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07120f" />
+    <meta
+      name="description"
+      content="使用 Chrome 或 Edge，直接將 Cardputer Multi-Tool 完整韌體燒錄到 M5Stack Cardputer Original 或 ADV。"
+    />
+    <title>Cardputer Multi-Tool 網頁燒錄器</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script
+      type="module"
+      src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"
+    ></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header>
+        <a class="brand" href="./"><i aria-hidden="true"></i>CARDPUTER MULTI-TOOL</a>
+        <a class="source" href="https://github.com/zhao45/Cardputer-Multi-Tool">
+          GitHub 原始碼
+        </a>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">M5STACK CARDPUTER ORIGINAL + ADV · ESP32-S3</p>
+            <h1>一條 USB 線，<strong>直接安裝完整工具箱。</strong></h1>
+            <p class="lead">
+              不必安裝 PlatformIO。完整映像包含主程式、分割區與 LittleFS 預設設定，
+              可一次安裝 Voice TNT、Macro Pad 與 Bit Pirate Tools。
+            </p>
+            <div class="feature-row" aria-label="韌體功能">
+              <span>Voice TNT</span>
+              <span>Macro Pad</span>
+              <span>Bit Pirate</span>
+              <span>LittleFS</span>
+            </div>
+          </div>
+
+          <aside class="status-card" aria-label="韌體資訊">
+            <div class="status-line"><span>VERSION</span><strong>0.2.1</strong></div>
+            <div class="status-line"><span>TARGET</span><strong>ESP32-S3 · 8 MB</strong></div>
+            <div class="status-line"><span>PACKAGE</span><strong>APP + LITTLEFS</strong></div>
+            <div class="screen" aria-hidden="true">
+              <span>01</span>
+              <b>CARDPUTER<br />MULTI-TOOL</b>
+              <em>READY TO FLASH</em>
+            </div>
+          </aside>
+
+          <div class="installer-card">
+            <div>
+              <p class="installer-label">WEB SERIAL INSTALLER</p>
+              <h2>Cardputer 已進入下載模式？</h2>
+              <p>按下按鈕後，選擇 Espressif USB 裝置並確認安裝。</p>
+            </div>
+            <esp-web-install-button manifest="./manifest.json">
+              <button class="install-button" slot="activate" type="button">
+                連接 Cardputer 並安裝
+              </button>
+              <p class="browser-message" slot="unsupported">
+                此瀏覽器不支援 Web Serial，請使用桌面版 Microsoft Edge 或 Google Chrome。
+              </p>
+              <p class="browser-message" slot="not-allowed">
+                網頁燒錄需要 HTTPS，請從正式 GitHub Pages 網址開啟。
+              </p>
+            </esp-web-install-button>
+            <p class="erase-note">
+              全新安裝會清除裝置內原有韌體、設定與巨集，再寫入本版本的預設內容。
+              請確認選到 Cardputer，不要選擇同時連接的其他 ESP32-S3。
+            </p>
+          </div>
+        </section>
+
+        <section class="steps" aria-labelledby="steps-title">
+          <p class="eyebrow">FOUR STEPS</p>
+          <h2 id="steps-title">進入下載模式並完成安裝</h2>
+          <ol>
+            <li>
+              <b>01</b>
+              <h3>完全斷電</h3>
+              <p>側邊電源切到 OFF，並拔除 USB-C；只切開關仍可能由 USB 供電。</p>
+            </li>
+            <li>
+              <b>02</b>
+              <h3>按住 G0</h3>
+              <p>按住實體 G0 後插入資料線，等待約兩秒再放開；電源先保持 OFF。</p>
+            </li>
+            <li>
+              <b>03</b>
+              <h3>開始安裝</h3>
+              <p>按上方按鈕，選擇 VID:PID 303A:1001 的 Espressif 裝置並確認。</p>
+            </li>
+            <li>
+              <b>04</b>
+              <h3>正常啟動</h3>
+              <p>完成後拔除 USB、電源切到 ON，再於沒有按 G0 的狀態下接回 USB。</p>
+            </li>
+          </ol>
+        </section>
+
+        <section class="notes">
+          <div>
+            <p class="eyebrow">AFTER INSTALL</p>
+            <h2>主選單亮起，就代表韌體已啟動。</h2>
+          </div>
+          <div>
+            <p>
+              Macro Pad 與 Bit Pirate 可直接使用；Voice TNT 的語音辨識仍需在 Windows
+              啟動專案內的 Bridge。網頁燒錄器只負責 Cardputer 韌體，不會在電腦安裝 Bridge。
+            </p>
+            <a href="https://github.com/zhao45/Cardputer-Multi-Tool/blob/main/cardputer-multitool/docs/%E6%93%8D%E4%BD%9C%E8%AA%AA%E6%98%8E.md">
+              查看完整操作說明 →
+            </a>
+            <a class="download" href="./firmware/cardputer-multitool-full.bin" download>
+              下載完整合併韌體 (.bin)
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>Cardputer Multi-Tool</span>
+        <span>PlatformIO cloud build · ESP Web Tools</span>
+      </footer>
+    </div>
+  </body>
+</html>

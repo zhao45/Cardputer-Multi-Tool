@@ -17,6 +17,7 @@
 
 ## 常用入口
 
+- [網頁一鍵燒錄器](https://zhao45.github.io/Cardputer-Multi-Tool/)
 - [實際操作說明](cardputer-multitool/docs/操作說明.md)
 - [完整需求規格](docs/Cardputer_Multi_Tool_SPEC.md)
 - [主專案 README](cardputer-multitool/README.md)
