@@ -22,23 +22,23 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Cache PlatformIO packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.platformio
           key: platformio-${{ runner.os }}-${{ hashFiles('cardputer-multitool/platformio.ini') }}
           restore-keys: |
             platformio-${{ runner.os }}-
 
-      - name: Install PlatformIO Core
-        run: python -m pip install "platformio==6.1.19"
+      - name: Install build tools
+        run: python -m pip install "platformio==6.1.19" "esptool==5.3.0"
 
       - name: Build Cardputer firmware
         run: platformio run -d cardputer-multitool -e cardputer
@@ -50,7 +50,7 @@ jobs:
         run: python tools/package_web_firmware.py
 
       - name: Upload complete firmware artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cardputer-multitool-complete-firmware
           path: web-installer/firmware/cardputer-multitool-full.bin
