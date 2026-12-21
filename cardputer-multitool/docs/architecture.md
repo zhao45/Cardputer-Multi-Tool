@@ -3,11 +3,16 @@
 ```text
 M5 Cardputer Original / ADV
   App / screen state machine
+    ConfigStore -> LittleFS config.json
+    VoiceBridgeLauncher -> HID voicetnt: startup
     VoiceTnt -> fixed audio buffers -> VTNT packets -> USB CDC
     MacroPad -> LittleFS JSON actions -> USB HID keyboard
     BitPirateTools
       PinManager -> G1/G2 ownership + automatic Hi-Z
-      wired      -> GPIO / I2C / UART / HDUART / PWM / 1-Wire / 2-Wire / CAN
+      GPIO       -> bit_pirate_gpio.cpp
+      I2C        -> bit_pirate_i2c.cpp
+      UART/HD    -> bit_pirate_uart.cpp
+      wired      -> PWM / 1-Wire / 2-Wire / CAN
       wireless   -> passive Wi-Fi scan / BLE advertisement scan
       built-in   -> IR TX / audio+RGB diagnostics / read-only microSD
   LittleFS -> config.json + macros.json
@@ -25,9 +30,11 @@ Windows
                                   TRANSCRIPT to Cardputer
 ```
 
-`App` 只負責頂層畫面與鍵盤事件，`BitPirateTools` 對外維持 `enter`、`leave`、
-`tick`、`back`、`draw` 這組介面。各協定的狀態、資源取得、非阻塞輪詢與清理由
-模組內部處理，避免頂層知道每個 peripheral 的生命週期。
+`App` 只負責頂層畫面與鍵盤事件。`ConfigStore` 管理 LittleFS 設定，
+`VoiceBridgeLauncher` 封裝 Windows HID 啟動按鍵序列，`VoiceTnt` 管理錄音與協定狀態。
+`BitPirateTools` 對外維持 `enter`、`leave`、`tick`、`back`、`draw` 介面；GPIO、I²C、
+UART／半雙工 UART 已各自放在獨立編譯單元，工具狀態仍由共用控制器與 `PinManager`
+協調。其餘工具沿用同一生命週期，後續可逐一拆成獨立編譯單元。
 
 `PinManager` 是外接腳位的單一所有權邊界。G1/G2 可分配給一般硬體工具；IR、RGB、
 microSD 腳位只能分配給對應的內建功能，其他系統 GPIO 永不開放。退出任何模式都會

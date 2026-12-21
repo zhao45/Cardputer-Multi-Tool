@@ -1,6 +1,5 @@
 #include "app.h"
 
-#include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <M5Unified.h>
 #include <USB.h>
@@ -16,16 +15,13 @@ constexpr const char* MenuItems[] = {
     "About",
 };
 constexpr size_t MenuItemCount = sizeof(MenuItems) / sizeof(MenuItems[0]);
-constexpr uint32_t HidInterReportDelayMs = 8;
-constexpr uint32_t HidHotkeyHoldMs = 20;
-constexpr uint32_t WindowsRunOpenDelayMs = 800;
-constexpr uint32_t WindowsProtocolOpenDelayMs = 250;
 }  // namespace
 
 App::App(USBHIDKeyboard& keyboard, Stream& voiceStream)
     : keyboard_(keyboard),
       transport_(voiceStream),
       voice_(transport_, config_),
+      voiceBridgeLauncher_(keyboard_),
       macro_(keyboard),
       bitPirate_(config_) {}
 
@@ -36,7 +32,7 @@ void App::begin() {
     M5.Display.setTextWrap(false);
 
     LittleFS.begin(true);
-    loadConfig();
+    configStore_.load(config_);
     M5.Display.setBrightness(config_.brightness);
     macro_.begin();
 
@@ -44,7 +40,6 @@ void App::begin() {
     USB.begin();
     drawMain();
 }
-
 void App::tick() {
     M5Cardputer.update();
     const KeyEvent event = readKeyboard();
@@ -108,26 +103,12 @@ void App::openScreen(Screen screen) {
     screen_ = screen;
     if (screen == Screen::Voice) {
         voice_.enter();
-        launchVoiceBridge();
+        voiceBridgeLauncher_.launch();
     }
     else if (screen == Screen::Macro) macro_.enter();
     else if (screen == Screen::BitPirate) bitPirate_.enter();
     else if (screen == Screen::Settings) drawSettings();
     else if (screen == Screen::About) drawAbout();
-}
-
-void App::launchVoiceBridge() {
-    keyboard_.releaseAll();
-    delay(HidInterReportDelayMs);
-    keyboard_.press(KEY_LEFT_GUI);
-    delay(HidInterReportDelayMs);
-    keyboard_.press('r');
-    delay(HidHotkeyHoldMs);
-    keyboard_.releaseAll();
-    delay(WindowsRunOpenDelayMs);
-    keyboard_.print("voicetnt:");
-    delay(WindowsProtocolOpenDelayMs);
-    keyboard_.write(KEY_RETURN);
 }
 
 void App::returnToMain() {
@@ -166,7 +147,7 @@ void App::handleSettings(const KeyEvent& event) {
         return;
     }
     M5.Display.setBrightness(config_.brightness);
-    saveDisplayConfig();
+    configStore_.saveDisplay(config_);
     drawSettings();
 }
 
@@ -227,36 +208,4 @@ void App::drawAbout() {
     display.setCursor(8, 100); display.print("Voice | Macro | Bit Pirate");
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 122); display.print("ENTER or DEL/ESC: back");
-}
-
-void App::loadConfig() {
-    File file = LittleFS.open("/config.json", "r");
-    if (!file) return;
-    JsonDocument document;
-    if (deserializeJson(document, file)) {
-        file.close();
-        return;
-    }
-    file.close();
-    config_.brightness = document["display"]["brightness"] | config_.brightness;
-    config_.voiceSampleRate = document["voice_tnt"]["sample_rate"] | config_.voiceSampleRate;
-    config_.voiceMaxSeconds = document["voice_tnt"]["max_record_seconds"] | config_.voiceMaxSeconds;
-    config_.i2cFrequency = document["bit_pirate"]["i2c_speed"] | config_.i2cFrequency;
-    config_.uartBaud = document["bit_pirate"]["uart_baud"] | config_.uartBaud;
-}
-
-void App::saveDisplayConfig() {
-    JsonDocument document;
-    File input = LittleFS.open("/config.json", "r");
-    if (input) {
-        deserializeJson(document, input);
-        input.close();
-    }
-    document["version"] = 1;
-    document["display"]["brightness"] = config_.brightness;
-    File output = LittleFS.open("/config.json", "w");
-    if (output) {
-        serializeJsonPretty(document, output);
-        output.close();
-    }
 }

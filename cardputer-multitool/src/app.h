@@ -8,6 +8,8 @@
 #include "macro_pad.h"
 #include "protocol.h"
 #include "voice_tnt.h"
+#include "config_store.h"
+#include "voice_bridge_launcher.h"
 
 class App {
 public:
@@ -39,14 +41,13 @@ private:
     void drawMain();
     void drawSettings();
     void drawAbout();
-    void launchVoiceBridge();
-    void loadConfig();
-    void saveDisplayConfig();
 
     USBHIDKeyboard& keyboard_;
     AppConfig config_;
     UsbSerialTransport transport_;
     VoiceTnt voice_;
+    ConfigStore configStore_;
+    VoiceBridgeLauncher voiceBridgeLauncher_;
     MacroPad macro_;
     BitPirateTools bitPirate_;
     Screen screen_ = Screen::Main;

@@ -327,37 +327,6 @@ void BitPirateTools::drawMenu() {
     }
 }
 
-void BitPirateTools::drawGpio() {
-    auto& d = M5.Display;
-    d.setCursor(8, 31); d.printf("G%u  %s", gpioPin_, gpioModeLabel());
-    d.setCursor(8, 46); d.printf("Digital: %s  ADC: %u", gpioValue_ ? "HIGH" : "LOW", gpioAnalog_);
-    d.setCursor(8, 61); d.printf("High pulse: %lu us", gpioPulseUs_);
-    d.setCursor(8, 81); d.print("P pin | M mode | H/L output");
-    d.setCursor(8, 94); d.print("A ADC | F measure HIGH pulse");
-}
-
-void BitPirateTools::drawI2c() {
-    auto& d = M5.Display;
-    const char* field = i2cField_ == I2cField::Address ? "ADDR" : (i2cField_ == I2cField::Register ? "REG" : "VALUE");
-    d.setCursor(8, 31); d.printf("G1 SDA G2 SCL %lukHz", i2cFrequency_ / 1000);
-    d.setCursor(8, 46); d.printf("A:%02X R:%02X V:%02X [%s]", i2cAddress_, i2cRegister_, i2cValue_, field);
-    d.setCursor(8, 61); d.printf("Read:");
-    for (uint8_t i = 0; i < i2cReadCount_ && i < 6; ++i) d.printf(" %02X", i2cRead_[i]);
-    d.setCursor(8, 76); d.print("Scan:");
-    for (uint8_t i = 0; i < foundCount_ && i < 6; ++i) d.printf(" %02X", found_[i]);
-    d.setCursor(8, 92); d.printf("S scan R read%u W write F speed L len", i2cReadLength_);
-}
-
-void BitPirateTools::drawUart(bool halfDuplex) {
-    static constexpr uint32_t BaudRates[] = {1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400};
-    auto& d = M5.Display;
-    d.setCursor(8, 29); d.printf("%s %lu 8N1%s", halfDuplex ? "HD G1" : "RX:G1 TX:G2",
-                                BaudRates[uartBaudIndex_], halfDuplexTransmitting_ ? " TX" : "");
-    d.setCursor(8, 44); d.printf("RX: %.34s", serialOutput_ + (serialOutputLength_ > 34 ? serialOutputLength_ - 34 : 0));
-    d.setCursor(8, 72); d.printf("> %.34s", serialInput_);
-    d.setCursor(8, 90); d.print("ENTER send CRLF | TAB baud | C clear");
-}
-
 void BitPirateTools::drawPwm() {
     static constexpr uint32_t Frequencies[] = {50, 100, 1000, 10000, 25000};
     auto& d = M5.Display;

@@ -1,6 +1,7 @@
 # Cardputer Multi-Tool
 
 [![Build firmware and deploy web installer](https://github.com/zhao45/Cardputer-Multi-Tool/actions/workflows/web-installer.yml/badge.svg)](https://github.com/zhao45/Cardputer-Multi-Tool/actions/workflows/web-installer.yml)
+[![Firmware and bridge checks](https://github.com/zhao45/Cardputer-Multi-Tool/actions/workflows/quality.yml/badge.svg)](https://github.com/zhao45/Cardputer-Multi-Tool/actions/workflows/quality.yml)
 
 這是支援 M5Stack Cardputer Original 與 Cardputer ADV 的多功能韌體。目前實機
 開發與驗證裝置為 **Cardputer ADV**，包含三條主要流程：
@@ -14,6 +15,8 @@
 
 一般使用者請先閱讀 [繁體中文操作說明](docs/操作說明.md)。原始需求與設計決策見
 [Cardputer Multi-Tool 完整規格](../docs/Cardputer_Multi_Tool_SPEC.md)。
+
+文件入口：[文件索引](docs/README.md)｜[開發、編譯與驗證](docs/development.md)｜[系統架構](docs/architecture.md)。
 
 ## 目前完成範圍
 
@@ -54,7 +57,7 @@ CAN 必須使用外接 3.3 V 相容收發器，不能把 CANH/CANL 直接接到 
 使用 Windows 桌面版 Edge 或 Chrome 安裝。網頁提供的完整合併映像包含主程式、
 分割區與 LittleFS 預設設定；全新安裝會清除裝置內原有韌體、設定與巨集。
 
-需要修改程式或手動燒錄時，再使用下列 PlatformIO 流程。
+需要修改程式或手動燒錄時，請依[開發流程](docs/development.md)執行固定檢查。單獨編譯韌體：
 
 安裝 VS Code PlatformIO，或先安裝 PlatformIO Core：
 
