@@ -1,5 +1,31 @@
 # Verification report
 
+## Bit Pirate module extraction candidate
+
+Date: 2026-12-21
+
+Automated verification after extracting GPIO, I²C, and UART into separate
+stateful classes and moving `PinManager` into its own compilation unit:
+
+```text
+PlatformIO Cardputer firmware build: success
+RAM: 93,132 / 327,680 bytes (28.4%)
+Flash: 1,624,379 / 3,342,336 bytes (48.6%)
+PlatformIO LittleFS image build: success
+Windows Bridge unit tests: 11 passed
+Python module compilation: passed
+Firmware defaults, protocol IDs, and release version contracts: 4 passed
+Host-compiled PinManager ownership/release smoke test: passed
+git diff --check: passed
+```
+
+These checks verify compilation, shared settings/protocol contracts, and pin
+ownership cleanup logic under host stubs. They do not exercise LittleFS writes,
+the USB HID Voice TNT launch path, Macro Pad input/output, or electrical
+peripheral behavior on the device. The post-extraction Cardputer ADV checks for
+settings persistence, Voice TNT, Macro Pad, GPIO, I²C, UART, and G1/G2 Hi-Z
+remain pending in the [hardware validation table](hardware-validation.md).
+
 ## 0.2.1 repository audit and Bit Pirate hardening
 
 Date: 2026-08-12

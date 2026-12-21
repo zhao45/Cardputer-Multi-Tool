@@ -12,6 +12,7 @@
 - [系統架構](architecture.md)：韌體及 Bridge 元件邊界。
 - [USB 協定](protocol.md)：Voice TNT 封包格式。
 - [驗證紀錄](verification.md)：已執行的軟體與實機檢查。
+- [實機驗證表](hardware-validation.md)：逐項記錄實機及外設接線結果。
 - [上游功能對照](upstream-feature-matrix.md)：Bit Pirate 功能範圍與限制。
 
 跨專案需求請見[完整規格](../../docs/Cardputer_Multi_Tool_SPEC.md)。

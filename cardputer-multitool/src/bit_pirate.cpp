@@ -23,76 +23,9 @@ constexpr uint8_t MenuItemCount = sizeof(MenuKeys) / sizeof(MenuKeys[0]);
 constexpr uint8_t MenuPageSize = 5;
 }
 
-PinManager::PinManager() {
-    for (auto& owner : owners_) owner = PinOwner::Free;
-}
-
-bool PinManager::isAllowed(uint8_t pin, PinOwner owner) const {
-    if (owner == PinOwner::Free || pin >= 49) return false;
-    if (pin == BoardPins::GroveSdaRx || pin == BoardPins::GroveSclTx) return true;
-    if (pin == BoardPins::InfraredTx) return owner == PinOwner::Infrared;
-    if (pin == BoardPins::RgbLed) return owner == PinOwner::Diagnostics;
-    if (pin == BoardPins::SdCs || pin == BoardPins::SdMosi ||
-        pin == BoardPins::SdMiso || pin == BoardPins::SdClock) {
-        return owner == PinOwner::Storage;
-    }
-    return false;
-}
-
-bool PinManager::acquire(uint8_t pin, PinOwner owner) {
-    if (!isAvailable(pin, owner)) return false;
-    owners_[pin] = owner;
-    return true;
-}
-
-void PinManager::release(uint8_t pin, PinOwner owner) {
-    if (pin >= 49 || owners_[pin] != owner) return;
-    pinMode(pin, INPUT);
-    owners_[pin] = PinOwner::Free;
-}
-
-void PinManager::releaseAll(PinOwner owner) {
-    for (uint8_t pin = 0; pin < 49; ++pin) release(pin, owner);
-}
-
-bool PinManager::isAvailable(uint8_t pin, PinOwner owner) const {
-    return isAllowed(pin, owner) && (owners_[pin] == PinOwner::Free || owners_[pin] == owner);
-}
-
-const char* PinManager::description(uint8_t pin) const {
-    if (pin == BoardPins::GroveSdaRx) return "G1 Grove SDA/RX";
-    if (pin == BoardPins::GroveSclTx) return "G2 Grove SCL/TX";
-    if (pin == BoardPins::InfraredTx) return "G44 built-in IR TX";
-    if (pin == BoardPins::RgbLed) return "G21 built-in RGB";
-    if (pin == BoardPins::SdCs || pin == BoardPins::SdMosi ||
-        pin == BoardPins::SdMiso || pin == BoardPins::SdClock) return "Built-in microSD";
-    return "Protected";
-}
-
-bool PinManager::setInput(uint8_t pin, PinOwner owner, bool pullUp, bool pullDown) {
-    if (pin >= 49 || owners_[pin] != owner) return false;
-    pinMode(pin, pullUp ? INPUT_PULLUP : (pullDown ? INPUT_PULLDOWN : INPUT));
-    return true;
-}
-
-bool PinManager::setOutput(uint8_t pin, PinOwner owner, bool high) {
-    if (pin >= 49 || owners_[pin] != owner) return false;
-    pinMode(pin, OUTPUT);
-    digitalWrite(pin, high ? HIGH : LOW);
-    return true;
-}
-
-bool PinManager::write(uint8_t pin, PinOwner owner, bool high) {
-    if (pin >= 49 || owners_[pin] != owner) return false;
-    digitalWrite(pin, high ? HIGH : LOW);
-    return true;
-}
-
-bool PinManager::read(uint8_t pin, PinOwner owner, bool& high) const {
-    if (pin >= 49 || owners_[pin] != owner) return false;
-    high = digitalRead(pin) == HIGH;
-    return true;
-}
+BitPirateTools::BitPirateTools(const AppConfig& config)
+    : config_(config), gpioTool_(pins_, *this), i2cTool_(pins_, config_, *this),
+      uartTool_(pins_, config_, *this) {}
 
 void BitPirateTools::enter() {
     cleanupMode();
@@ -151,10 +84,10 @@ void BitPirateTools::tick(const BitPirateInput& input) {
     }
 
     switch (mode_) {
-        case Mode::Gpio: tickGpio(input); break;
-        case Mode::I2c: tickI2c(input); break;
-        case Mode::Uart: tickUart(input, false); break;
-        case Mode::HdUart: tickUart(input, true); break;
+        case Mode::Gpio: gpioTool_.tick(input); break;
+        case Mode::I2c: i2cTool_.tick(input); break;
+        case Mode::Uart: uartTool_.tick(input, false); break;
+        case Mode::HdUart: uartTool_.tick(input, true); break;
         case Mode::Pwm: tickPwm(input); break;
         case Mode::Infrared: tickInfrared(input); break;
         case Mode::OneWire: tickOneWire(input); break;
@@ -170,11 +103,12 @@ void BitPirateTools::tick(const BitPirateInput& input) {
 }
 
 void BitPirateTools::openMenuItem(uint8_t index) {
+    cleanupMode();
     switch (index) {
-        case 0: enterGpio(); break;
-        case 1: enterI2c(); break;
-        case 2: enterUart(false); break;
-        case 3: enterUart(true); break;
+        case 0: mode_ = Mode::Gpio; gpioTool_.enter(); break;
+        case 1: mode_ = Mode::I2c; i2cTool_.enter(); break;
+        case 2: mode_ = Mode::Uart; uartTool_.enter(false); break;
+        case 3: mode_ = Mode::HdUart; uartTool_.enter(true); break;
         case 4: enterPwm(); break;
         case 5: enterInfrared(); break;
         case 6: enterOneWire(); break;
@@ -190,11 +124,12 @@ void BitPirateTools::openMenuItem(uint8_t index) {
 }
 
 void BitPirateTools::pollMode() {
-    if (mode_ == Mode::Gpio && gpioPulseActive_) pollGpioPulse();
-    else if (mode_ == Mode::I2c && scanActive_) scanNextAddress();
-    else if (mode_ == Mode::Uart || mode_ == Mode::HdUart) pollUart();
-    if (mode_ == Mode::HdUart && halfDuplexTransmitting_ &&
-        static_cast<int32_t>(millis() - halfDuplexRxAt_) >= 0) finishHalfDuplexTransmit();
+    if (mode_ == Mode::Gpio) gpioTool_.poll();
+    else if (mode_ == Mode::I2c) i2cTool_.poll();
+    else if (mode_ == Mode::Uart || mode_ == Mode::HdUart) {
+        uartTool_.poll();
+        if (mode_ == Mode::HdUart) uartTool_.finishTransmitIfReady();
+    }
     if (mode_ == Mode::OneWire && oneWireScanActive_) pollOneWireScan();
     else if (mode_ == Mode::OneWire && temperaturePending_ &&
              static_cast<int32_t>(millis() - temperatureReadyAt_) >= 0) finishTemperatureRead();
@@ -207,15 +142,9 @@ void BitPirateTools::pollMode() {
 }
 
 void BitPirateTools::cleanupMode() {
-    if (mode_ == Mode::I2c) {
-        Wire.end();
-        scanActive_ = false;
-    }
-    if (mode_ == Mode::Gpio) stopGpioPulse();
-    if (mode_ == Mode::Uart || mode_ == Mode::HdUart) {
-        Serial1.end();
-        halfDuplexTransmitting_ = false;
-    }
+    if (mode_ == Mode::I2c) i2cTool_.leave();
+    if (mode_ == Mode::Gpio) gpioTool_.leave();
+    if (mode_ == Mode::Uart || mode_ == Mode::HdUart) uartTool_.leave();
     if (mode_ == Mode::Pwm) stopPwm();
     if (mode_ == Mode::Wifi) {
         WiFi.scanDelete();
@@ -286,10 +215,10 @@ void BitPirateTools::draw(bool force) {
 
     switch (mode_) {
         case Mode::Menu: drawMenu(); break;
-        case Mode::Gpio: drawGpio(); break;
-        case Mode::I2c: drawI2c(); break;
-        case Mode::Uart: drawUart(false); break;
-        case Mode::HdUart: drawUart(true); break;
+        case Mode::Gpio: gpioTool_.drawBody(); break;
+        case Mode::I2c: i2cTool_.drawBody(); break;
+        case Mode::Uart: uartTool_.drawBody(false); break;
+        case Mode::HdUart: uartTool_.drawBody(true); break;
         case Mode::Pwm: drawPwm(); break;
         case Mode::Infrared: drawInfrared(); break;
         case Mode::OneWire: drawOneWire(); break;

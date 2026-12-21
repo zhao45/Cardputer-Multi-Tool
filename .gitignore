@@ -33,3 +33,5 @@ Desktop.ini
 
 # Python packaging output
 **/*.egg-info/
+**/__pycache__/
+**/*.py[cod]

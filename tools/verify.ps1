@@ -27,4 +27,11 @@ try {
 }
 finally { Pop-Location }
 
+Push-Location $repoRoot
+try {
+    python -m unittest discover -s tools/tests -v
+    if ($LASTEXITCODE -ne 0) { throw 'Firmware contract tests failed.' }
+}
+finally { Pop-Location }
+
 Write-Host 'All firmware and Windows Bridge checks passed.'

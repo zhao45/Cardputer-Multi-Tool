@@ -1,10 +1,9 @@
-name: Build firmware and deploy web installer
+name: Build and deploy validated firmware release
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
+    tags:
+      - "v*"
 
 permissions:
   contents: read
@@ -40,11 +39,25 @@ jobs:
       - name: Install build tools
         run: python -m pip install "platformio==6.1.19" "esptool==5.3.0"
 
+      - name: Validate release tag and manifest versions
+        run: python tools/check_release_version.py
+
       - name: Build Cardputer firmware
         run: platformio run -d cardputer-multitool -e cardputer
 
       - name: Build LittleFS image
         run: platformio run -d cardputer-multitool -e cardputer -t buildfs
+
+      - name: Run Windows Bridge tests
+        working-directory: cardputer-multitool/windows_bridge
+        run: python -m unittest discover -s tests -v
+
+      - name: Compile Windows Bridge modules
+        working-directory: cardputer-multitool/windows_bridge
+        run: python -m compileall -q cardputer_bridge
+
+      - name: Run firmware contract tests
+        run: python -m unittest discover -s tools/tests -v
 
       - name: Package complete web-installer image
         run: python tools/package_web_firmware.py

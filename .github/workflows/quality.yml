@@ -36,3 +36,5 @@ jobs:
       - name: Compile Windows Bridge modules
         working-directory: cardputer-multitool/windows_bridge
         run: python -m compileall -q cardputer_bridge
+      - name: Run firmware contract tests
+        run: python -m unittest discover -s tools/tests -v

@@ -1,75 +1,30 @@
 #pragma once
 
-#include <Arduino.h>
+#include <M5Cardputer.h>
 #include <FS.h>
 #include <OneWire.h>
-#include <Wire.h>
 #include <optional>
 
-#include <app_config.h>
-#include <board_pins.h>
-
-// One edge-triggered Cardputer keyboard event delivered to BitPirateTools.
-struct BitPirateInput {
-    char key = 0;
-    bool enter = false;
-    bool tab = false;
-    bool up = false;
-    bool down = false;
-    bool left = false;
-    bool right = false;
-};
-
-// Exclusive owner of a Cardputer pin while a Bit Pirate mode is active.
-enum class PinOwner : uint8_t {
-    Free,
-    Gpio,
-    I2c,
-    Uart,
-    HdUart,
-    Pwm,
-    OneWire,
-    TwoWire,
-    Infrared,
-    Storage,
-    Diagnostics,
-    Can,
-};
-
-// Owns every pin transition made by Bit Pirate. Generic tools may only use the
-// exposed Grove pins. Dedicated owners can additionally acquire their matching
-// built-in Cardputer peripheral pins.
-class PinManager {
-public:
-    PinManager();
-    bool acquire(uint8_t pin, PinOwner owner);
-    void release(uint8_t pin, PinOwner owner);
-    void releaseAll(PinOwner owner);
-    bool isAvailable(uint8_t pin, PinOwner owner) const;
-    const char* description(uint8_t pin) const;
-    bool setInput(uint8_t pin, PinOwner owner, bool pullUp = false, bool pullDown = false);
-    bool setOutput(uint8_t pin, PinOwner owner, bool high = false);
-    bool write(uint8_t pin, PinOwner owner, bool high);
-    bool read(uint8_t pin, PinOwner owner, bool& high) const;
-
-private:
-    bool isAllowed(uint8_t pin, PinOwner owner) const;
-    PinOwner owners_[49]{};
-};
+#include "bit_pirate_common.h"
+#include "bit_pirate_tool_host.h"
+#include "gpio_tool.h"
+#include "i2c_tool.h"
+#include "uart_tool.h"
 
 // Deep module for the Cardputer-safe Bit Pirate feature set. App only sends
 // input and asks the module to enter/leave; protocol state and cleanup stay
 // private so every exit can enforce Hi-Z.
-class BitPirateTools {
+class BitPirateTools : public BitPirateToolHost {
 public:
-    explicit BitPirateTools(const AppConfig& config) : config_(config) {}
+    explicit BitPirateTools(const AppConfig& config);
 
     void enter();
     void leave();
     void tick(const BitPirateInput& input);
     // Returns true when the caller should leave Bit Pirate entirely.
     bool back();
-    void draw(bool force = false);
+    void draw(bool force = false) override;
+    char* statusBuffer() override { return status_; }
 
 private:
     enum class Mode : uint8_t {
@@ -89,38 +44,12 @@ private:
         Can,
         PinInfo,
     };
-    enum class GpioMode : uint8_t { Input, PullUp, PullDown, Output };
     enum class PwmKind : uint8_t { Pwm, Servo };
-    enum class I2cField : uint8_t { Address, Register, Value };
     enum class CanRunMode : uint8_t { ListenOnly, Normal };
 
     void openMenuItem(uint8_t index);
     void cleanupMode();
     void pollMode();
-
-    void enterGpio();
-    void tickGpio(const BitPirateInput& input);
-    const char* gpioModeLabel() const;
-    void measureGpioPulse();
-    void pollGpioPulse();
-    void stopGpioPulse();
-
-    void enterI2c();
-    void tickI2c(const BitPirateInput& input);
-    void startI2cScan();
-    void scanNextAddress();
-    void adjustI2cField(int delta);
-    void restartI2c();
-    void readI2cRegister();
-    void writeI2cRegister();
-
-    void enterUart(bool halfDuplex);
-    void tickUart(const BitPirateInput& input, bool halfDuplex);
-    void pollUart();
-    void restartUart(bool halfDuplex);
-    void sendUartLine(bool halfDuplex);
-    void finishHalfDuplexTransmit();
-    void appendSerial(char value);
 
     void enterPwm();
     void tickPwm(const BitPirateInput& input);
@@ -173,9 +102,6 @@ private:
     void transmitCanTestFrame();
 
     void drawMenu();
-    void drawGpio();
-    void drawI2c();
-    void drawUart(bool halfDuplex);
     void drawPwm();
     void drawInfrared();
     void drawOneWire();
@@ -189,39 +115,11 @@ private:
 
     const AppConfig& config_;
     PinManager pins_;
+    GpioTool gpioTool_;
+    I2cTool i2cTool_;
+    UartTool uartTool_;
     Mode mode_ = Mode::Menu;
     uint8_t menuIndex_ = 0;
-
-    GpioMode gpioMode_ = GpioMode::Input;
-    uint8_t gpioPin_ = BoardPins::GroveSdaRx;
-    bool gpioValue_ = false;
-    uint16_t gpioAnalog_ = 0;
-    uint32_t gpioPulseUs_ = 0;
-    bool gpioPulseActive_ = false;
-    uint32_t gpioPulseDeadline_ = 0;
-
-    bool scanActive_ = false;
-    uint8_t scanAddress_ = 0x08;
-    uint8_t found_[16]{};
-    uint8_t foundCount_ = 0;
-    uint8_t foundTotal_ = 0;
-    I2cField i2cField_ = I2cField::Address;
-    uint8_t i2cAddress_ = 0x3C;
-    uint8_t i2cRegister_ = 0x00;
-    uint8_t i2cValue_ = 0x00;
-    uint8_t i2cRead_[8]{};
-    uint8_t i2cReadCount_ = 0;
-    uint8_t i2cReadLength_ = 8;
-    uint32_t i2cFrequency_ = 100000;
-    uint32_t i2cScanStartedAt_ = 0;
-
-    char serialInput_[49]{};
-    size_t serialInputLength_ = 0;
-    char serialOutput_[129]{};
-    size_t serialOutputLength_ = 0;
-    uint8_t uartBaudIndex_ = 7;
-    bool halfDuplexTransmitting_ = false;
-    uint32_t halfDuplexRxAt_ = 0;
 
     PwmKind pwmKind_ = PwmKind::Pwm;
     uint8_t pwmPin_ = BoardPins::GroveSdaRx;
@@ -287,5 +185,5 @@ private:
     uint8_t canLastLength_ = 0;
 
     uint32_t lastDrawAt_ = 0;
-    char status_[80] = "Pins are safe";
+    char status_[BitPirateToolHost::StatusBufferSize] = "Pins are safe";
 };
