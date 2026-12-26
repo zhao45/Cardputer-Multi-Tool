@@ -10,15 +10,15 @@ mode 清單。這份表區分「本專案已有可操作核心功能」與「完
 | 上游 mode | 本專案 0.2.2 | 說明 |
 |---|---|---|
 | HiZ | 已實作 | 進出所有外接工具會釋放 G1/G2 並回復輸入 |
-| I2C | 核心功能 | 100/400 kHz Scan、1/2/4/8-byte Register Read、1-byte Register Write；raw monitor 可輔助觀察，未做自訂腳位、glitch/slave/完整 EEPROM shell |
+| I2C | 核心功能 | 100/400 kHz Scan（含常見晶片型號提示與快速跳轉）、1/2/4/8-byte Register Read、1-byte Register Write；未做自訂腳位、glitch/slave/完整 EEPROM shell |
 | SPI | 暫不提供 | 一般 SPI 至少需要 SCK/MOSI/MISO，通常還需要 CS；目前安全層只有 G1/G2，ADV EXT bus 尚未開放 |
-| UART | 核心功能 | RX/TX、常見 baud、8N1、文字收發；未做 autobaud 與完整 AT command shell |
-| Half-Duplex UART | 核心功能 | G1 單線收發，RX 時保持 Hi-Z、送出時暫時切 TX；未做外接 RS-485 direction pin |
+| UART | 核心功能 | RX/TX、常見 baud、G1 Auto-baud 自動測速、8N1、ASCII 文字與 HEX 原始位元組收發；未做完整 AT command shell |
+| Half-Duplex UART | 核心功能 | G1 單線收發（支援 ASCII/HEX 與 Auto-baud），RX 時保持 Hi-Z、送出時暫時切 TX；未做外接 RS-485 direction pin |
 | 1WIRE | 核心功能 | ROM scan、DS18S20/DS1822/DS18B20 溫度；未做完整 iButton/EEPROM shell |
 | 2WIRE | 安全核心功能 | 被動 clock/data edge monitor，最近 32 bits；未驅動匯流排、未做 smartcard 自動解碼 |
 | 3WIRE | 不適用 | 需要 clock/data/chip-select 三個訊號，超過 G1/G2 |
-| DIO | 已實作 | Input、Pull-up、Pull-down、Output、ADC、pulse、PWM/Servo |
-| Infrared | 發射核心功能 | 內建 IR LED，可送 NEC/Sony/Samsung/RC5/RC6；無內建 IR RX，不能 record/learn |
+| DIO | 已實作 | Input、Pull-up、Pull-down、Output、即時電位偵測、ADC、頻率（Hz）／佔空比（%）／脈寬（us）量測、PWM/Servo |
+| Infrared | 發射核心功能 | 內建 IR LED，支援手動送 NEC/Sony/Samsung/RC5/RC6 及從 microSD 載入 Flipper `.ir` 檔（含 Parsed 與 Raw 脈波）；無內建 IR RX，不能 record/learn |
 | USB | 已整合於其他模組 | Voice TNT 使用 USB CDC、Macro Pad 使用 USB HID；未做 flashrom/storage/USB-UART mode，以免破壞既有 composite descriptor |
 | Bluetooth | 被動掃描 | BLE advertisement scan；依先前決定不加入 BLE HID，亦不做 spoofing/sniffing |
 | Wi-Fi | 被動掃描 | 2.4 GHz AP scan；不做 deauth 或未授權網路探測，Voice 仍走 USB |

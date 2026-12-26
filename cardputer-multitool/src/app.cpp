@@ -82,7 +82,7 @@ void App::tick() {
         if (event.back) {
             if (bitPirate_.back()) returnToMain();
         } else {
-            bitPirate_.tick({event.key, event.enter, event.tab,
+            bitPirate_.tick({event.key, event.enter, event.tab, event.backspace,
                              event.up, event.down, event.left, event.right});
         }
     } else if (screen_ == Screen::Settings) {
@@ -109,6 +109,7 @@ App::KeyEvent App::readKeyboard() {
     event.pressed = true;
     event.enter = state.enter;
     event.tab = state.tab;
+    event.backspace = state.backspace;
     event.back = state.esc || state.del;
     event.up = state.up;
     event.down = state.down;
@@ -250,6 +251,7 @@ void App::handleSettings(const KeyEvent& event) {
 
 void App::drawMain() {
     auto& display = M5.Display;
+    display.startWrite();
     display.fillScreen(TFT_BLACK);
     display.setTextColor(TFT_CYAN, TFT_BLACK);
     display.setTextSize(2);
@@ -272,10 +274,12 @@ void App::drawMain() {
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 121);
     display.print("Fn+UP/DOWN or 1-5 | ENTER");
+    display.endWrite();
 }
 
 void App::drawSettings() {
     auto& display = M5.Display;
+    display.startWrite();
     display.fillScreen(TFT_BLACK);
     display.setTextColor(TFT_MAGENTA, TFT_BLACK);
     display.setTextSize(2);
@@ -307,6 +311,7 @@ void App::drawSettings() {
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 122);
     display.print("Fn+Arrows adjust | DEL/ESC: back");
+    display.endWrite();
 }
 
 const char* App::boardLabel() const {
@@ -322,6 +327,7 @@ const char* App::boardLabel() const {
 
 void App::drawAbout() {
     auto& display = M5.Display;
+    display.startWrite();
     display.fillScreen(TFT_BLACK);
     display.setTextColor(TFT_CYAN, TFT_BLACK);
     display.setTextSize(2);
@@ -336,4 +342,5 @@ void App::drawAbout() {
     display.setCursor(8, 100); display.print("Voice | Macro | Bit Pirate");
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 122); display.print("ENTER or DEL/ESC: back");
+    display.endWrite();
 }

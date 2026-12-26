@@ -1885,11 +1885,11 @@ Macro Pad
 - 支援優先從 microSD (/macros.json) 短暫掛載載入外部巨集（讀畢立即釋放 SD 腳位回 Hi-Z），無卡自動回退 LittleFS，並支援 Fn+R 即時重載
 
 Bit Pirate 獨立工具模組
-- GPIO / DIO（Input、Pull-up、Pull-down、Output、ADC、Pulse）
-- I2C Scanner + Register Read/Write
-- UART Terminal 與 Half-duplex UART
+- GPIO / DIO（Input、Pull-up、Pull-down、Output、即時電位偵測、ADC、頻率 Hz / 佔空比 % / 脈寬 us 量測）
+- I2C Scanner（含常見晶片型號自動辨識與 N 鍵快速跳轉）+ Register Read/Write
+- UART Terminal 與 Half-duplex UART（支援 ASCII / HEX 雙模式收發、退格編輯與 G1 Auto-baud 自動測速）
 - PWM / Servo
-- Built-in Infrared TX（NEC、Sony、Samsung、RC5、RC6）
+- Built-in Infrared TX（手動 NEC/Sony/Samsung/RC5/RC6 + microSD 載入 Flipper .ir 遙控檔與 Raw 脈波發射）
 - 1-Wire ROM Scan + DS18x20 Temperature
 - Passive 2-Wire Clock/Data Monitor
 - Passive Wi-Fi Scan 與 Passive BLE Advertisement Scan

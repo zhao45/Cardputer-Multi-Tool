@@ -174,7 +174,6 @@ void OneWireTool::pollScan() {
     if (OneWire::crc8(address, 7) == address[7]) {
         ++total_;
         if (count_ < 4) std::memcpy(addresses_[count_++], address, 8);
-        host_.draw(false);
     }
 }
 

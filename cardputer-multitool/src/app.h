@@ -25,6 +25,7 @@ private:
         bool pressed = false;
         bool enter = false;
         bool tab = false;
+        bool backspace = false;
         bool back = false;
         bool reload = false;
         bool up = false;

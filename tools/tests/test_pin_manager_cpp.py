@@ -48,6 +48,15 @@ class FirmwareHostCppTests(unittest.TestCase):
             "protocol_smoke",
         )
 
+    def test_bit_pirate_parsers_hex_autobaud_i2c_and_flipper_ir(self):
+        self._compile_and_run(
+            [
+                FIRMWARE / "src" / "bit_pirate_parsers.cpp",
+                ROOT / "tools" / "tests" / "cpp" / "parsers_smoke.cpp",
+            ],
+            "parsers_smoke",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

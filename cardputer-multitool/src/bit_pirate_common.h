@@ -8,6 +8,7 @@ struct BitPirateInput {
     char key = 0;
     bool enter = false;
     bool tab = false;
+    bool backspace = false;
     bool up = false;
     bool down = false;
     bool left = false;

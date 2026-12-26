@@ -3,6 +3,7 @@
 #include <FS.h>
 
 #include "bit_pirate_common.h"
+#include "bit_pirate_parsers.h"
 #include "bit_pirate_tool_host.h"
 
 class InfraredTool {
@@ -14,13 +15,27 @@ public:
     void drawBody();
 
 private:
-    void send();
+    static constexpr uint8_t MaxIrFiles = 10;
+    static constexpr uint8_t MaxIrSignals = 12;
+
+    void sendManual();
+    void sendLoadedSignal();
+    bool scanSdIrFiles();
+    bool loadCurrentSdFile();
 
     PinManager& pins_;
     BitPirateToolHost& host_;
     uint8_t protocol_ = 0;
     uint64_t code_ = 0x20DF10EFULL;
     uint8_t bits_ = 32;
+
+    bool sdMode_ = false;
+    char irFilePaths_[MaxIrFiles][36]{};
+    uint8_t irFileCount_ = 0;
+    uint8_t irFileIndex_ = 0;
+    BitPirateParsers::IrSignalEntry signals_[MaxIrSignals]{};
+    uint8_t signalCount_ = 0;
+    uint8_t signalIndex_ = 0;
 };
 
 class AudioLedTool {

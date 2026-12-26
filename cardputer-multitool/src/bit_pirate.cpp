@@ -193,10 +193,11 @@ void BitPirateTools::releaseAllOwners() {
 
 void BitPirateTools::draw(bool force) {
     const uint32_t now = millis();
-    if (!force && now - lastDrawAt_ < 120) return;
+    if (!force && now - lastDrawAt_ < 150) return;
     lastDrawAt_ = now;
 
     auto& display = M5.Display;
+    display.startWrite();
     display.fillScreen(TFT_BLACK);
     display.setTextColor(TFT_ORANGE, TFT_BLACK);
     display.setTextSize(2);
@@ -230,6 +231,7 @@ void BitPirateTools::draw(bool force) {
     display.setCursor(8, 122);
     display.print(mode_ == Mode::Menu ? "Fn+UP/DOWN or key | ENTER | TAB"
                                       : "DEL/ESC: back (auto Hi-Z)");
+    display.endWrite();
 }
 
 void BitPirateTools::drawMenu() {

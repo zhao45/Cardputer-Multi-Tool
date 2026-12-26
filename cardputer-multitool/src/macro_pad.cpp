@@ -289,6 +289,7 @@ uint8_t MacroPad::hidKeyCode(const char* name) const {
 
 void MacroPad::draw() {
     auto& display = M5.Display;
+    display.startWrite();
     display.fillScreen(TFT_BLACK);
     display.setTextColor(TFT_GREEN, TFT_BLACK);
     display.setTextSize(2);
@@ -323,4 +324,5 @@ void MacroPad::draw() {
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 123);
     display.print("TAB: profile | Fn+R: reload | ESC: back");
+    display.endWrite();
 }

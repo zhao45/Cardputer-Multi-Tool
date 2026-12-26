@@ -23,6 +23,7 @@ public:
     void leave();
     void tick(bool spaceHeld, bool cancelPressed);
     void draw(bool force = false);
+    void drawRecordingMeter();
     bool isRecording() const { return state_ == State::Recording; }
     bool isBusy() const { return state_ == State::Recording || state_ == State::WaitingResult; }
 

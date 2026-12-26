@@ -78,7 +78,7 @@ void VoiceTnt::tick(bool spaceHeld, bool cancelPressed) {
 
     previousSpaceHeld_ = spaceHeld;
     if (state_ == State::Recording) {
-        draw(false);
+        drawRecordingMeter();
     }
 }
 
@@ -263,14 +263,39 @@ const char* VoiceTnt::stateLabel() const {
     return "Unknown";
 }
 
-void VoiceTnt::draw(bool force) {
+void VoiceTnt::drawRecordingMeter() {
     const uint32_t now = millis();
-    if (!force && now - lastDrawAt_ < 100) {
+    if (now - lastDrawAt_ < 100) {
         return;
     }
     lastDrawAt_ = now;
 
     auto& display = M5.Display;
+    display.startWrite();
+    display.setTextSize(1);
+    display.setTextColor(TFT_WHITE, TFT_BLACK);
+    display.setCursor(8, 66);
+    display.printf("Time: %4.1fs  Level: %3u%%  ",
+                   (now - recordStartedAt_) / 1000.0f, level_);
+    const int barWidth = std::clamp<int>(static_cast<int>(218 * level_ / 100), 0, 218);
+    if (barWidth > 0) {
+        display.fillRect(9, 81, barWidth, 8, TFT_GREEN);
+    }
+    if (barWidth < 218) {
+        display.fillRect(9 + barWidth, 81, 218 - barWidth, 8, TFT_BLACK);
+    }
+    display.endWrite();
+}
+
+void VoiceTnt::draw(bool force) {
+    const uint32_t now = millis();
+    if (!force && now - lastDrawAt_ < 120) {
+        return;
+    }
+    lastDrawAt_ = now;
+
+    auto& display = M5.Display;
+    display.startWrite();
     display.fillScreen(TFT_BLACK);
     display.setTextColor(TFT_CYAN, TFT_BLACK);
     display.setTextSize(2);
@@ -287,10 +312,13 @@ void VoiceTnt::draw(bool force) {
     if (state_ == State::Recording) {
         display.setTextColor(TFT_WHITE, TFT_BLACK);
         display.setCursor(8, 66);
-        display.printf("Time: %.1fs  Level: %u%%",
-                       (millis() - recordStartedAt_) / 1000.0f, level_);
+        display.printf("Time: %4.1fs  Level: %3u%%",
+                       (now - recordStartedAt_) / 1000.0f, level_);
         display.drawRect(8, 80, 220, 10, TFT_DARKGREY);
-        display.fillRect(9, 81, static_cast<int>(218 * level_ / 100), 8, TFT_GREEN);
+        const int barWidth = std::clamp<int>(static_cast<int>(218 * level_ / 100), 0, 218);
+        if (barWidth > 0) {
+            display.fillRect(9, 81, barWidth, 8, TFT_GREEN);
+        }
     }
 
     display.setCursor(8, 98);
@@ -299,4 +327,5 @@ void VoiceTnt::draw(bool force) {
     display.setCursor(8, 119);
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.print("SPACE: talk | DEL/ESC: cancel/back");
+    display.endWrite();
 }

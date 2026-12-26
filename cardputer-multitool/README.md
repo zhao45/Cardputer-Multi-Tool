@@ -25,10 +25,10 @@
 | 開機主選單、互動式 Settings（亮度/錄音/I²C/UART/巨集來源）、動態板型 About | 已實作 |
 | Voice 錄音（含尾音排空與逾時保護）、USB 自動重連、faster-whisper、剪貼簿還原與語音指令 | 已實作 |
 | USB HID JSON 巨集、Profile 記憶、microSD 外部 `macros.json` 熱重載 | 已實作 |
-| GPIO：輸入、上下拉、輸出、ADC、脈波量測 | 已實作 |
-| I²C：Scanner、Register Read/Write；被動 2-Wire monitor | 已實作 |
-| UART、Half-duplex UART、PWM/Servo、1-Wire | 已實作 |
-| 內建 IR TX、麥克風/喇叭/RGB、microSD 檢視 | 已實作 |
+| GPIO：輸入、上下拉、輸出、ADC、頻率/佔空比/脈寬量測 | 已實作 |
+| I²C：Scanner（含常見晶片提示與快速切換）、Register Read/Write；被動 2-Wire monitor | 已實作 |
+| UART 與 Half-duplex UART（ASCII/HEX 雙模式、G1 Auto-baud）、PWM/Servo、1-Wire | 已實作 |
+| 內建 IR TX（手動 HEX + microSD `.ir` 遙控檔載入）、麥克風/喇叭/RGB、microSD 檢視 | 已實作 |
 | 被動 Wi-Fi 與 BLE 掃描 | 已實作 |
 | CAN/TWAI（需外接 3.3 V CAN 收發器） | 已實作 |
 | Windows Bridge 測試 + 主機端 C++ 腳位與協定契約自動測試 | 已實作 |
@@ -113,12 +113,12 @@ python -m cardputer_bridge
 
 | 鍵 | 工具 |
 |---|---|
-| `1` | GPIO / DIO |
-| `2` | I²C Scanner 與 Register Read/Write |
-| `3` | UART Terminal |
-| `4` | Half-duplex UART |
+| `1` | GPIO / DIO（含頻率、佔空比與脈寬量測） |
+| `2` | I²C Scanner（含晶片辨識）與 Register Read/Write |
+| `3` | UART Terminal（ASCII / HEX + Auto-baud） |
+| `4` | Half-duplex UART（ASCII / HEX + Auto-baud） |
 | `5` | PWM / Servo |
-| `6` | 內建 Infrared TX |
+| `6` | 內建 Infrared TX（手動 HEX + microSD `.ir` 檔） |
 | `7` | 1-Wire 掃描與 DS18x20 溫度 |
 | `8` | 被動 Wi-Fi 掃描 |
 | `9` | 被動 BLE 廣播掃描 |

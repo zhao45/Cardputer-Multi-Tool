@@ -9,12 +9,13 @@ M5 Cardputer Original / ADV
     MacroPad -> microSD (transient mount -> Hi-Z) or LittleFS JSON -> USB HID keyboard
     BitPirateTools (menu router + BitPirateToolHost)
       PinManager    -> G1/G2 & dedicated built-in pin ownership + automatic Hi-Z
-      GpioTool      -> gpio_tool.h / bit_pirate_gpio.cpp
-      I2cTool       -> i2c_tool.h / bit_pirate_i2c.cpp
-      UartTool      -> uart_tool.h / bit_pirate_uart.cpp (UART & Half-duplex UART)
+      GpioTool      -> gpio_tool.h / bit_pirate_gpio.cpp (DIO, ADC, freq/duty/pulse)
+      I2cTool       -> i2c_tool.h / bit_pirate_i2c.cpp (scan + chip hints + R/W)
+      UartTool      -> uart_tool.h / bit_pirate_uart.cpp (ASCII/HEX + G1 auto-baud)
       Wired tools   -> wired_tools.h / bit_pirate_wired.cpp (PWM, 1-Wire, 2-Wire, CAN)
       Wireless      -> wireless_tools.h / bit_pirate_wireless.cpp (passive Wi-Fi & BLE)
-      Built-in      -> builtin_tools.h / bit_pirate_builtin.cpp (IR TX, Audio/RGB, SD, PinInfo)
+      Built-in      -> builtin_tools.h / bit_pirate_builtin.cpp (IR TX + SD .ir, Audio/RGB, SD, PinInfo)
+      Parsers       -> bit_pirate_parsers.* (host-tested HEX, auto-baud, I2C hints, Flipper .ir)
   LittleFS -> config.json + macros.json
 
 Windows

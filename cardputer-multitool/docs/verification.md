@@ -7,22 +7,24 @@ Date: 2026-12-26
 Completed extraction of all 14 Bit Pirate modes into dedicated stateful tool
 classes (`GpioTool`, `I2cTool`, `UartTool`, `PwmTool`, `OneWireTool`,
 `TwoWireTool`, `CanTool`, `WifiScanTool`, `BleScanTool`, `InfraredTool`,
-`AudioLedTool`, `StorageTool`, `PinInfoTool`), added full interactive Settings
-persistence, dynamic Cardputer Original/ADV board detection in About, Macro Pad
-profile persistence plus transient microSD `macros.json` loading (`Fn+R`
-hot-reload with immediate Hi-Z release), Voice TNT tail-chunk draining and
-result timeout/stale-bridge detection, and Windows Bridge hot-plug auto-reconnect,
-clipboard backup/restore, and exact-utterance voice commands:
+`AudioLedTool`, `StorageTool`, `PinInfoTool`), added GPIO frequency/duty-cycle
+measurement, I²C common chip hints and found-device cycling, UART ASCII/HEX
+dual mode plus G1 non-blocking auto-baud detection, Flipper Zero `.ir` microSD
+loader (parsed + raw 38 kHz waveforms), partial-redraw anti-flicker rendering,
+interactive Settings persistence, dynamic Cardputer Original/ADV board detection,
+Macro Pad profile persistence plus transient microSD `macros.json` loading,
+Voice TNT tail-chunk draining and timeout detection, and Windows Bridge
+auto-reconnect, clipboard restore, and voice commands:
 
 ```text
 PlatformIO Cardputer firmware build: success
-RAM: 93,300 / 327,680 bytes (28.5%)
-Flash: 1,631,075 / 3,342,336 bytes (48.8%)
+RAM: 97,540 / 327,680 bytes (29.8%)
+Flash: 1,640,655 / 3,342,336 bytes (49.1%)
 PlatformIO LittleFS image build: success
 Windows Bridge unit tests: 16 passed
 Python module compilation: passed
 Firmware defaults, protocol IDs, and 4-way release version contracts: 4 passed
-Host-compiled PinManager & VoiceProtocol C++ smoke tests: 2 passed
+Host-compiled PinManager, VoiceProtocol & BitPirateParsers C++ tests: 3 passed
 git diff --check: passed
 ```
 

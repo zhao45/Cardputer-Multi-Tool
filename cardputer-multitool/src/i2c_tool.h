@@ -17,6 +17,7 @@ private:
     enum class Field : uint8_t { Address, Register, Value };
     void startScan();
     void scanNextAddress();
+    void selectNextFound();
     void adjustField(int delta);
     void restartBus();
     void readRegister();
@@ -30,6 +31,7 @@ private:
     uint8_t found_[16]{};
     uint8_t foundCount_ = 0;
     uint8_t foundTotal_ = 0;
+    uint8_t selectedFoundIndex_ = 0;
     Field field_ = Field::Address;
     uint8_t address_ = 0x3C;
     uint8_t register_ = 0x00;
