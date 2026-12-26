@@ -13,13 +13,31 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_HEADER = ROOT / "cardputer-multitool" / "include" / "version.h"
 MANIFEST = ROOT / "web-installer" / "manifest.json"
+WEB_INDEX = ROOT / "web-installer" / "index.html"
+BRIDGE_INIT = (
+    ROOT
+    / "cardputer-multitool"
+    / "windows_bridge"
+    / "cardputer_bridge"
+    / "__init__.py"
+)
 SEMVER_TAG = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 VERSION_DEFINE = re.compile(
     r'^#define\s+CARDPUTER_MULTITOOL_VERSION\s+"([^\"]+)"', re.MULTILINE
 )
+BRIDGE_VERSION = re.compile(r'^__version__\s*=\s*"([^\"]+)"', re.MULTILINE)
+HTML_VERSION = re.compile(
+    r'id="firmware-version">\s*([^<\s]+)\s*</strong>'
+)
 
 
-def validate_release(tag: str, header_text: str, manifest_text: str) -> str:
+def validate_release(
+    tag: str,
+    header_text: str,
+    manifest_text: str,
+    bridge_init_text: str | None = None,
+    index_html_text: str | None = None,
+) -> str:
     match = SEMVER_TAG.fullmatch(tag)
     if match is None:
         raise ValueError(f"Release tag must use vMAJOR.MINOR.PATCH: {tag!r}")
@@ -36,6 +54,24 @@ def validate_release(tag: str, header_text: str, manifest_text: str) -> str:
         raise ValueError(
             f"Web manifest version {manifest.get('version')!r} does not match {version!r}"
         )
+
+    if bridge_init_text is not None:
+        bridge_match = BRIDGE_VERSION.search(bridge_init_text)
+        if bridge_match is None:
+            raise ValueError("Windows Bridge __version__ is missing")
+        if bridge_match.group(1) != version:
+            raise ValueError(
+                f"Windows Bridge version {bridge_match.group(1)!r} does not match {version!r}"
+            )
+
+    if index_html_text is not None:
+        html_match = HTML_VERSION.search(index_html_text)
+        if html_match is None:
+            raise ValueError("Web installer index.html firmware-version element is missing")
+        if html_match.group(1) != version:
+            raise ValueError(
+                f"Web installer HTML version {html_match.group(1)!r} does not match {version!r}"
+            )
     return version
 
 
@@ -46,6 +82,8 @@ def main() -> int:
             tag,
             VERSION_HEADER.read_text(encoding="utf-8"),
             MANIFEST.read_text(encoding="utf-8"),
+            BRIDGE_INIT.read_text(encoding="utf-8"),
+            WEB_INDEX.read_text(encoding="utf-8"),
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"Release validation failed: {error}", file=sys.stderr)

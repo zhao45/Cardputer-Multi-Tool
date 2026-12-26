@@ -15,6 +15,10 @@ class BridgeConfig:
     device: str = "cpu"
     compute_type: str = "int8"
     output_mode: str = "clipboard_paste"
+    restore_clipboard: bool = True
+    voice_commands_enabled: bool = True
+    auto_reconnect: bool = True
+    reconnect_interval_seconds: float = 1.5
     keep_audio_files: bool = False
     audio_directory: str = "audio"
     log_level: str = "INFO"

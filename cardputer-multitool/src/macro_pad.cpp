@@ -2,7 +2,10 @@
 
 #include <LittleFS.h>
 #include <M5Unified.h>
+#include <SD.h>
+#include <SPI.h>
 #include <algorithm>
+#include <board_pins.h>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -10,49 +13,149 @@
 namespace {
 constexpr uint32_t HidInterReportDelayMs = 8;
 constexpr uint32_t HidHotkeyHoldMs = 20;
+
+void releaseSdPinsToHiZ() {
+    SD.end();
+    SPI.end();
+    pinMode(BoardPins::SdCs, INPUT);
+    pinMode(BoardPins::SdMosi, INPUT);
+    pinMode(BoardPins::SdMiso, INPUT);
+    pinMode(BoardPins::SdClock, INPUT);
+}
 }  // namespace
 
 bool MacroPad::begin() {
-    configLoaded_ = loadConfig();
-    return configLoaded_;
+    return loadConfig();
+}
+
+bool MacroPad::reload() {
+    sequenceActive_ = false;
+    keyboard_.releaseAll();
+    const bool ok = loadConfig();
+    if (ok) {
+        std::strcpy(status_, loadedFromSd_ ? "Reloaded from microSD" : "Reloaded from LittleFS");
+    }
+    return ok;
+}
+
+bool MacroPad::parseMacroFile(Stream& file) {
+    JsonDocument candidate;
+    const DeserializationError error = deserializeJson(candidate, file);
+    if (error || !candidate["profiles"].is<JsonArray>()) {
+        return false;
+    }
+    JsonArrayConst profiles = candidate["profiles"].as<JsonArrayConst>();
+    if (profiles.size() == 0) {
+        return false;
+    }
+    document_ = std::move(candidate);
+    return true;
+}
+
+bool MacroPad::tryLoadFromSd() {
+    SPI.begin(BoardPins::SdClock, BoardPins::SdMiso, BoardPins::SdMosi, BoardPins::SdCs);
+    if (!SD.begin(BoardPins::SdCs, SPI, 20000000)) {
+        releaseSdPinsToHiZ();
+        return false;
+    }
+
+    static constexpr const char* SdPaths[] = {
+        "/macros.json",
+        "/cardputer-multitool/macros.json",
+    };
+    bool ok = false;
+    for (const char* path : SdPaths) {
+        File file = SD.open(path, FILE_READ);
+        if (!file) continue;
+        ok = parseMacroFile(file);
+        file.close();
+        if (ok) break;
+    }
+    releaseSdPinsToHiZ();
+    return ok;
+}
+
+bool MacroPad::tryLoadFromLittleFs() {
+    File file = LittleFS.open("/macros.json", "r");
+    if (!file) {
+        return false;
+    }
+    const bool ok = parseMacroFile(file);
+    file.close();
+    return ok;
 }
 
 bool MacroPad::loadConfig() {
-    File file = LittleFS.open("/macros.json", "r");
-    if (!file) {
-        std::strcpy(status_, "Upload data/macros.json");
-        return false;
-    }
-    const DeserializationError error = deserializeJson(document_, file);
-    file.close();
-    if (error || !document_["profiles"].is<JsonArray>()) {
-        std::strcpy(status_, "Invalid macros.json");
+    loadedFromSd_ = false;
+    configLoaded_ = false;
+
+    if (config_.macroPreferSd && tryLoadFromSd()) {
+        loadedFromSd_ = true;
+        configLoaded_ = true;
+    } else if (tryLoadFromLittleFs()) {
+        loadedFromSd_ = false;
+        configLoaded_ = true;
+    } else {
+        std::strcpy(status_, "Missing or invalid macros.json");
         return false;
     }
 
-    const char* defaultProfile = document_["default_profile"] | "";
     JsonArrayConst profiles = document_["profiles"].as<JsonArrayConst>();
+    const char* preferred = config_.macroProfile[0] != '\0'
+                                ? config_.macroProfile
+                                : (document_["default_profile"] | "");
     profileIndex_ = 0;
+    bool matched = false;
     for (size_t index = 0; index < profiles.size(); ++index) {
         const char* id = profiles[index]["id"] | "";
-        if (std::strcmp(id, defaultProfile) == 0) {
+        if (std::strcmp(id, preferred) == 0) {
             profileIndex_ = index;
+            matched = true;
             break;
         }
     }
+    if (!matched) {
+        const char* fallback = document_["default_profile"] | "";
+        for (size_t index = 0; index < profiles.size(); ++index) {
+            const char* id = profiles[index]["id"] | "";
+            if (std::strcmp(id, fallback) == 0) {
+                profileIndex_ = index;
+                break;
+            }
+        }
+    }
+    syncActiveProfileToConfig();
     std::strcpy(status_, "Ready");
     return true;
 }
 
+void MacroPad::syncActiveProfileToConfig() {
+    JsonObjectConst profile = currentProfile();
+    const char* id = profile["id"] | "";
+    if (id[0] != '\0' && std::strcmp(config_.macroProfile, id) != 0) {
+        std::strncpy(config_.macroProfile, id, sizeof(config_.macroProfile) - 1);
+        config_.macroProfile[sizeof(config_.macroProfile) - 1] = '\0';
+        profileDirty_ = true;
+    }
+}
+
 void MacroPad::enter() {
     sequenceActive_ = false;
-    std::strcpy(status_, configLoaded_ ? "Ready" : "Config unavailable");
+    if (!configLoaded_) {
+        loadConfig();
+    } else {
+        std::strcpy(status_, "Ready");
+    }
     draw();
 }
 
 void MacroPad::leave() {
     sequenceActive_ = false;
     keyboard_.releaseAll();
+    if (profileDirty_) {
+        configStore_.save(config_);
+        profileDirty_ = false;
+    }
 }
 
 JsonObjectConst MacroPad::currentProfile() const {
@@ -70,15 +173,21 @@ void MacroPad::nextProfile() {
     }
     profileIndex_ = (profileIndex_ + 1) % profiles.size();
     sequenceActive_ = false;
+    syncActiveProfileToConfig();
     std::strcpy(status_, "Profile changed");
     draw();
 }
 
-void MacroPad::tick(char key, bool tabPressed, bool cancelPressed) {
+void MacroPad::tick(char key, bool tabPressed, bool reloadPressed, bool cancelPressed) {
     if (cancelPressed) {
         sequenceActive_ = false;
         keyboard_.releaseAll();
         std::strcpy(status_, "Cancelled");
+        draw();
+        return;
+    }
+    if (reloadPressed) {
+        reload();
         draw();
         return;
     }
@@ -167,6 +276,7 @@ uint8_t MacroPad::hidKeyCode(const char* name) const {
     if (std::strcmp(name, "TAB") == 0) return KEY_TAB;
     if (std::strcmp(name, "ESC") == 0) return KEY_ESC;
     if (std::strcmp(name, "BACKSPACE") == 0) return KEY_BACKSPACE;
+    if (std::strcmp(name, "DELETE") == 0 || std::strcmp(name, "DEL") == 0) return KEY_DELETE;
     if (std::strcmp(name, "SPACE") == 0) return KEY_SPACE;
     if (std::strcmp(name, "UP") == 0) return KEY_UP_ARROW;
     if (std::strcmp(name, "DOWN") == 0) return KEY_DOWN_ARROW;
@@ -185,12 +295,16 @@ void MacroPad::draw() {
     display.setCursor(8, 7);
     display.print("MACRO PAD");
     display.setTextSize(1);
-    display.setTextColor(TFT_WHITE, TFT_BLACK);
 
+    display.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    display.setCursor(198, 12);
+    display.print(configLoaded_ ? (loadedFromSd_ ? "[SD]" : "[FS]") : "[--]");
+
+    display.setTextColor(TFT_WHITE, TFT_BLACK);
     JsonObjectConst profile = currentProfile();
     const char* profileName = profile["name"] | "Unavailable";
     display.setCursor(8, 31);
-    display.printf("Profile: %s", profileName);
+    display.printf("Profile: %.25s", profileName);
 
     int y = 48;
     size_t shown = 0;
@@ -208,5 +322,5 @@ void MacroPad::draw() {
     display.printf("%.38s", status_);
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 123);
-    display.print("TAB: profile  DEL/ESC: back");
+    display.print("TAB: profile | Fn+R: reload | ESC: back");
 }

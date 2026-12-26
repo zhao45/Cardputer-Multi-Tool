@@ -82,7 +82,7 @@ void GpioTool::tick(const BitPirateInput& input) {
         changed = true;
     } else if (key == 'A' && gpioMode_ != Mode::Output) {
         gpioAnalog_ = analogRead(gpioPin_);
-        std::snprintf(host_.statusBuffer(), sizeof(host_.statusBuffer()), "ADC sample: %u", gpioAnalog_);
+        std::snprintf(host_.statusBuffer(), BitPirateToolHost::StatusBufferSize, "ADC sample: %u", gpioAnalog_);
         changed = true;
     } else if (key == 'F' && gpioMode_ != Mode::Output) {
         measurePulse();
@@ -126,7 +126,7 @@ void GpioTool::pollPulse() {
     if (done) {
         stopPulse();
         gpioPulseUs_ = width;
-        std::snprintf(host_.statusBuffer(), sizeof(host_.statusBuffer()), "HIGH pulse: %lu us", gpioPulseUs_);
+        std::snprintf(host_.statusBuffer(), BitPirateToolHost::StatusBufferSize, "HIGH pulse: %lu us", gpioPulseUs_);
         host_.draw(true);
     } else if (static_cast<int32_t>(millis() - gpioPulseDeadline_) >= 0) {
         stopPulse();

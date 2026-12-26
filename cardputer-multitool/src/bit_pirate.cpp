@@ -1,15 +1,10 @@
 #include "bit_pirate.h"
 
-#include <BLEDevice.h>
 #include <M5Unified.h>
-#include <SD.h>
-#include <SPI.h>
-#include <WiFi.h>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
-#include <esp32-hal-rgb-led.h>
 
 namespace {
 constexpr char MenuKeys[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E'};
@@ -21,11 +16,23 @@ constexpr const char* MenuLabels[] = {
 };
 constexpr uint8_t MenuItemCount = sizeof(MenuKeys) / sizeof(MenuKeys[0]);
 constexpr uint8_t MenuPageSize = 5;
-}
+}  // namespace
 
 BitPirateTools::BitPirateTools(const AppConfig& config)
-    : config_(config), gpioTool_(pins_, *this), i2cTool_(pins_, config_, *this),
-      uartTool_(pins_, config_, *this) {}
+    : config_(config),
+      gpioTool_(pins_, *this),
+      i2cTool_(pins_, config_, *this),
+      uartTool_(pins_, config_, *this),
+      pwmTool_(pins_, *this),
+      oneWireTool_(pins_, *this),
+      twoWireTool_(pins_, *this),
+      canTool_(pins_, *this),
+      wifiTool_(*this),
+      bleTool_(*this),
+      infraredTool_(pins_, *this),
+      audioLedTool_(pins_, *this),
+      storageTool_(pins_, *this),
+      pinInfoTool_(*this) {}
 
 void BitPirateTools::enter() {
     cleanupMode();
@@ -56,10 +63,12 @@ void BitPirateTools::tick(const BitPirateInput& input) {
     pollMode();
     if (mode_ == Mode::Menu) {
         bool changed = false;
-        if (input.up && menuIndex_ > 0) {
+        const bool moveUp = input.up || input.key == ';';
+        const bool moveDown = input.down || input.key == '.';
+        if (moveUp && menuIndex_ > 0) {
             --menuIndex_;
             changed = true;
-        } else if (input.down && menuIndex_ + 1 < MenuItemCount) {
+        } else if (moveDown && menuIndex_ + 1 < MenuItemCount) {
             ++menuIndex_;
             changed = true;
         } else if (input.tab) {
@@ -88,15 +97,15 @@ void BitPirateTools::tick(const BitPirateInput& input) {
         case Mode::I2c: i2cTool_.tick(input); break;
         case Mode::Uart: uartTool_.tick(input, false); break;
         case Mode::HdUart: uartTool_.tick(input, true); break;
-        case Mode::Pwm: tickPwm(input); break;
-        case Mode::Infrared: tickInfrared(input); break;
-        case Mode::OneWire: tickOneWire(input); break;
-        case Mode::TwoWire: tickTwoWire(input); break;
-        case Mode::Wifi: tickWifi(input); break;
-        case Mode::Bluetooth: tickBluetooth(input); break;
-        case Mode::AudioLed: tickAudioLed(input); break;
-        case Mode::Storage: tickStorage(input); break;
-        case Mode::Can: tickCan(input); break;
+        case Mode::Pwm: pwmTool_.tick(input); break;
+        case Mode::Infrared: infraredTool_.tick(input); break;
+        case Mode::OneWire: oneWireTool_.tick(input); break;
+        case Mode::TwoWire: twoWireTool_.tick(input); break;
+        case Mode::Wifi: wifiTool_.tick(input); break;
+        case Mode::Bluetooth: bleTool_.tick(input); break;
+        case Mode::AudioLed: audioLedTool_.tick(input); break;
+        case Mode::Storage: storageTool_.tick(input); break;
+        case Mode::Can: canTool_.tick(input); break;
         case Mode::PinInfo: break;
         case Mode::Menu: break;
     }
@@ -109,83 +118,66 @@ void BitPirateTools::openMenuItem(uint8_t index) {
         case 1: mode_ = Mode::I2c; i2cTool_.enter(); break;
         case 2: mode_ = Mode::Uart; uartTool_.enter(false); break;
         case 3: mode_ = Mode::HdUart; uartTool_.enter(true); break;
-        case 4: enterPwm(); break;
-        case 5: enterInfrared(); break;
-        case 6: enterOneWire(); break;
-        case 7: enterWifi(); break;
-        case 8: enterBluetooth(); break;
-        case 9: enterAudioLed(); break;
-        case 10: enterStorage(); break;
-        case 11: enterCan(); break;
-        case 12: enterTwoWire(); break;
-        case 13: enterPinInfo(); break;
+        case 4: mode_ = Mode::Pwm; pwmTool_.enter(); break;
+        case 5: mode_ = Mode::Infrared; infraredTool_.enter(); break;
+        case 6: mode_ = Mode::OneWire; oneWireTool_.enter(); break;
+        case 7: mode_ = Mode::Wifi; wifiTool_.enter(); break;
+        case 8: mode_ = Mode::Bluetooth; bleTool_.enter(); break;
+        case 9: mode_ = Mode::AudioLed; audioLedTool_.enter(); break;
+        case 10: mode_ = Mode::Storage; storageTool_.enter(); break;
+        case 11: mode_ = Mode::Can; canTool_.enter(); break;
+        case 12: mode_ = Mode::TwoWire; twoWireTool_.enter(); break;
+        case 13: mode_ = Mode::PinInfo; pinInfoTool_.enter(); break;
         default: break;
     }
 }
 
 void BitPirateTools::pollMode() {
-    if (mode_ == Mode::Gpio) gpioTool_.poll();
-    else if (mode_ == Mode::I2c) i2cTool_.poll();
-    else if (mode_ == Mode::Uart || mode_ == Mode::HdUart) {
-        uartTool_.poll();
-        if (mode_ == Mode::HdUart) uartTool_.finishTransmitIfReady();
+    switch (mode_) {
+        case Mode::Gpio: gpioTool_.poll(); break;
+        case Mode::I2c: i2cTool_.poll(); break;
+        case Mode::Uart: uartTool_.poll(); break;
+        case Mode::HdUart:
+            uartTool_.poll();
+            uartTool_.finishTransmitIfReady();
+            break;
+        case Mode::OneWire: oneWireTool_.poll(); break;
+        case Mode::TwoWire: twoWireTool_.poll(); break;
+        case Mode::Wifi: wifiTool_.poll(); break;
+        case Mode::Bluetooth: bleTool_.poll(); break;
+        case Mode::AudioLed: audioLedTool_.poll(); break;
+        case Mode::Storage: storageTool_.poll(); break;
+        case Mode::Can: canTool_.poll(); break;
+        case Mode::Menu:
+        case Mode::Pwm:
+        case Mode::Infrared:
+        case Mode::PinInfo:
+            break;
     }
-    if (mode_ == Mode::OneWire && oneWireScanActive_) pollOneWireScan();
-    else if (mode_ == Mode::OneWire && temperaturePending_ &&
-             static_cast<int32_t>(millis() - temperatureReadyAt_) >= 0) finishTemperatureRead();
-    else if (mode_ == Mode::TwoWire && twoWireRunning_) pollTwoWire();
-    else if (mode_ == Mode::Wifi && wifiScanning_) pollWifi();
-    else if (mode_ == Mode::Bluetooth && bleScanning_) pollBluetooth();
-    else if (mode_ == Mode::AudioLed && microphoneSampling_) sampleMicrophone();
-    else if (mode_ == Mode::Storage && storageListing_) pollStorage();
-    else if (mode_ == Mode::Can && canRunning_) pollCan();
 }
 
 void BitPirateTools::cleanupMode() {
-    if (mode_ == Mode::I2c) i2cTool_.leave();
-    if (mode_ == Mode::Gpio) gpioTool_.leave();
-    if (mode_ == Mode::Uart || mode_ == Mode::HdUart) uartTool_.leave();
-    if (mode_ == Mode::Pwm) stopPwm();
-    if (mode_ == Mode::Wifi) {
-        WiFi.scanDelete();
-        WiFi.disconnect(true, false);
-        WiFi.mode(WIFI_OFF);
-        wifiScanning_ = false;
+    switch (mode_) {
+        case Mode::Gpio: gpioTool_.leave(); break;
+        case Mode::I2c: i2cTool_.leave(); break;
+        case Mode::Uart:
+        case Mode::HdUart: uartTool_.leave(); break;
+        case Mode::Pwm: pwmTool_.leave(); break;
+        case Mode::Infrared: infraredTool_.leave(); break;
+        case Mode::OneWire: oneWireTool_.leave(); break;
+        case Mode::TwoWire: twoWireTool_.leave(); break;
+        case Mode::Wifi: wifiTool_.leave(); break;
+        case Mode::Bluetooth: bleTool_.leave(); break;
+        case Mode::AudioLed: audioLedTool_.leave(); break;
+        case Mode::Storage: storageTool_.leave(); break;
+        case Mode::Can: canTool_.leave(); break;
+        case Mode::PinInfo: pinInfoTool_.leave(); break;
+        case Mode::Menu: break;
     }
-    if (mode_ == Mode::Bluetooth && bleInitialized_) {
-        BLEScan* scan = BLEDevice::getScan();
-        if (scan != nullptr) {
-            scan->stop();
-            scan->clearResults();
-        }
-        BLEDevice::deinit(false);
-        bleInitialized_ = false;
-        bleScanning_ = false;
-    }
-    if (mode_ == Mode::AudioLed) {
-        M5.Mic.end();
-        M5.Speaker.end();
-        microphoneSampling_ = false;
-        rgbLedWrite(BoardPins::RgbLed, 0, 0, 0);
-    }
-    if (mode_ == Mode::Storage) {
-        if (storageRoot_) storageRoot_.close();
-        storageListing_ = false;
-        if (storageMounted_) {
-            SD.end();
-            SPI.end();
-            storageMounted_ = false;
-        }
-    }
-    if (mode_ == Mode::Can) stopCan();
-    if (mode_ == Mode::TwoWire) {
-        detachInterrupt(BoardPins::GroveSclTx);
-        twoWireRunning_ = false;
-    }
-    temperaturePending_ = false;
-    oneWireScanActive_ = false;
-    oneWireBus_.reset();
+    releaseAllOwners();
+}
 
+void BitPirateTools::releaseAllOwners() {
     pins_.releaseAll(PinOwner::Gpio);
     pins_.releaseAll(PinOwner::I2c);
     pins_.releaseAll(PinOwner::Uart);
@@ -219,16 +211,16 @@ void BitPirateTools::draw(bool force) {
         case Mode::I2c: i2cTool_.drawBody(); break;
         case Mode::Uart: uartTool_.drawBody(false); break;
         case Mode::HdUart: uartTool_.drawBody(true); break;
-        case Mode::Pwm: drawPwm(); break;
-        case Mode::Infrared: drawInfrared(); break;
-        case Mode::OneWire: drawOneWire(); break;
-        case Mode::TwoWire: drawTwoWire(); break;
-        case Mode::Wifi: drawWifi(); break;
-        case Mode::Bluetooth: drawBluetooth(); break;
-        case Mode::AudioLed: drawAudioLed(); break;
-        case Mode::Storage: drawStorage(); break;
-        case Mode::Can: drawCan(); break;
-        case Mode::PinInfo: drawPinInfo(); break;
+        case Mode::Pwm: pwmTool_.drawBody(); break;
+        case Mode::Infrared: infraredTool_.drawBody(); break;
+        case Mode::OneWire: oneWireTool_.drawBody(); break;
+        case Mode::TwoWire: twoWireTool_.drawBody(); break;
+        case Mode::Wifi: wifiTool_.drawBody(); break;
+        case Mode::Bluetooth: bleTool_.drawBody(); break;
+        case Mode::AudioLed: audioLedTool_.drawBody(); break;
+        case Mode::Storage: storageTool_.drawBody(); break;
+        case Mode::Can: canTool_.drawBody(); break;
+        case Mode::PinInfo: pinInfoTool_.drawBody(); break;
     }
 
     display.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -236,7 +228,8 @@ void BitPirateTools::draw(bool force) {
     display.printf("%.38s", status_);
     display.setTextColor(TFT_DARKGREY, TFT_BLACK);
     display.setCursor(8, 122);
-    display.print(mode_ == Mode::Menu ? "Fn+UP/DOWN | Fn+ENTER | TAB page" : "DEL/ESC: back (auto Hi-Z)");
+    display.print(mode_ == Mode::Menu ? "Fn+UP/DOWN or key | ENTER | TAB"
+                                      : "DEL/ESC: back (auto Hi-Z)");
 }
 
 void BitPirateTools::drawMenu() {
@@ -250,122 +243,9 @@ void BitPirateTools::drawMenu() {
         const int y = 31 + static_cast<int>(index - first) * 15;
         const bool selected = index == menuIndex_;
         if (selected) display.fillRoundRect(5, y - 2, 229, 13, 3, TFT_DARKGREY);
-        display.setTextColor(selected ? TFT_WHITE : TFT_LIGHTGREY, selected ? TFT_DARKGREY : TFT_BLACK);
+        display.setTextColor(selected ? TFT_WHITE : TFT_LIGHTGREY,
+                             selected ? TFT_DARKGREY : TFT_BLACK);
         display.setCursor(9, y);
         display.printf("%c  %s", MenuKeys[index], MenuLabels[index]);
     }
-}
-
-void BitPirateTools::drawPwm() {
-    static constexpr uint32_t Frequencies[] = {50, 100, 1000, 10000, 25000};
-    auto& d = M5.Display;
-    d.setCursor(8, 31); d.printf("G%u  %s  %s", pwmPin_, pwmKind_ == PwmKind::Pwm ? "PWM" : "SERVO", pwmRunning_ ? "ON" : "OFF");
-    d.setCursor(8, 48); d.printf("Frequency: %lu Hz", Frequencies[pwmFrequencyIndex_]);
-    d.setCursor(8, 64); d.printf("Duty: %u%%  Angle: %u", pwmDuty_, servoAngle_);
-    d.setCursor(8, 82); d.print("ENTER on/off | P pin | M kind");
-    d.setCursor(8, 95); d.print("F freq | arrows adjust value");
-}
-
-void BitPirateTools::drawInfrared() {
-    static constexpr const char* Names[] = {"NEC", "SONY", "SAMSUNG", "RC5", "RC6"};
-    auto& d = M5.Display;
-    d.setCursor(8, 31); d.printf("Built-in IR TX G44  %s", Names[irProtocol_]);
-    d.setCursor(8, 50); d.printf("Code: %08llX", static_cast<unsigned long long>(irCode_));
-    d.setCursor(8, 66); d.printf("Bits: %u", irBits_);
-    d.setCursor(8, 83); d.print("HEX keys append | X clear");
-    d.setCursor(8, 96); d.print("TAB protocol | ENTER send");
-}
-
-void BitPirateTools::drawOneWire() {
-    auto& d = M5.Display;
-    d.setCursor(8, 31); d.printf("1-Wire data: G1  found:%u", oneWireTotal_);
-    int y = 47;
-    for (uint8_t i = 0; i < oneWireCount_ && i < 3; ++i) {
-        d.setCursor(8, y); d.printf("%02X:", oneWireAddresses_[i][0]);
-        for (uint8_t b = 1; b < 5; ++b) d.printf("%02X", oneWireAddresses_[i][b]);
-        y += 14;
-    }
-    d.setCursor(8, 89);
-    if (isnan(temperatureC_)) d.print("Temp: --"); else d.printf("Temp: %.2f C", temperatureC_);
-    d.setCursor(128, 89); d.print("ENTER scan | T temp");
-}
-
-void BitPirateTools::drawTwoWire() {
-    auto& d = M5.Display;
-    d.setCursor(8, 31); d.printf("2-Wire DATA:G1 CLOCK:G2 %s", twoWireRunning_ ? "RUN" : "PAUSE");
-    d.setCursor(8, 49); d.printf("Sample edge: %s", twoWireFallingEdge_ ? "FALLING" : "RISING");
-    d.setCursor(8, 66); d.printf("Clock edges: %lu", twoWireEdges_);
-    d.setCursor(8, 81); d.printf("Last %u bits: %08lX", twoWireBits_, twoWireShift_);
-    d.setCursor(8, 96); d.print("ENTER run | TAB edge | C clear");
-}
-
-void BitPirateTools::drawWifi() {
-    auto& d = M5.Display;
-    d.setCursor(8, 29); d.printf("Wi-Fi 2.4GHz  found:%u", wifiCount_);
-    int y = 40;
-    for (uint8_t i = 0; i < wifiCount_ && i < 5; ++i) {
-        d.setCursor(8, y); d.printf("%c ch%u %ddB %.17s", wifiOpen_[i] ? 'O' : 'L', wifiChannel_[i], wifiRssi_[i], wifiSsid_[i]);
-        y += 12;
-    }
-    d.setCursor(8, 99); d.print("ENTER: passive network scan");
-}
-
-void BitPirateTools::drawBluetooth() {
-    auto& d = M5.Display;
-    d.setCursor(8, 29); d.printf("BLE advertisements  found:%u", bleCount_);
-    int y = 40;
-    for (uint8_t i = 0; i < bleCount_ && i < 5; ++i) {
-        d.setCursor(8, y); d.printf("%ddB %.12s %.8s", bleRssi_[i], bleName_[i], bleAddress_[i] + 9);
-        y += 12;
-    }
-    d.setCursor(8, 99); d.print("ENTER: BLE advertisement scan");
-}
-
-void BitPirateTools::drawAudioLed() {
-    static constexpr const char* Colors[] = {"OFF", "RED", "GREEN", "BLUE", "WHITE"};
-    auto& d = M5.Display;
-    d.setCursor(8, 31); d.print("Built-in I2S mic / speaker");
-    d.setCursor(8, 49); d.printf("Mic peak: %u%%", microphoneLevel_);
-    d.setCursor(8, 65); d.printf("RGB LED: %s", Colors[diagnosticLedIndex_]);
-    d.setCursor(8, 83); d.print("T speaker tone | M mic sample");
-    d.setCursor(8, 96); d.print("L cycle RGB LED");
-}
-
-void BitPirateTools::drawStorage() {
-    auto& d = M5.Display;
-    d.setCursor(8, 29); d.printf("microSD: %s  %llu/%lluMB", storageMounted_ ? "mounted" : "not mounted",
-                                storageUsedBytes_ / 1048576ULL, storageTotalBytes_ / 1048576ULL);
-    int y = 40;
-    for (uint8_t i = 0; i < storageEntryCount_ && i < 5; ++i) {
-        d.setCursor(8, y); d.printf("%.35s", storageEntry_[i]);
-        y += 12;
-    }
-    d.setCursor(8, 99); d.print("ENTER: mount and list root (read-only)");
-}
-
-void BitPirateTools::drawCan() {
-    static constexpr uint16_t Rates[] = {100, 125, 250, 500, 1000};
-    auto& d = M5.Display;
-    d.setCursor(8, 29); d.printf("CAN G2:TX G1:RX %uk", Rates[canRateIndex_]);
-    d.setCursor(8, 44); d.printf("%s  %s  RX:%lu", canRunMode_ == CanRunMode::ListenOnly ? "LISTEN" : "NORMAL",
-                                canRunning_ ? "RUN" : "STOP", canRxCount_);
-    d.setCursor(8, 59); d.printf("Last %03lX [%u]", canLastId_, canLastLength_);
-    d.setCursor(8, 74); for (uint8_t i = 0; i < canLastLength_; ++i) d.printf("%02X ", canLastData_[i]);
-    d.setCursor(8, 90); d.print("ENTER run | TAB rate | M mode | T test");
-}
-
-void BitPirateTools::enterPinInfo() {
-    cleanupMode();
-    mode_ = Mode::PinInfo;
-    std::strcpy(status_, "Built-in pins stay protected");
-    draw(true);
-}
-
-void BitPirateTools::drawPinInfo() {
-    auto& d = M5.Display;
-    d.setCursor(8, 29); d.print("G1 GPIO1: SDA / RX / DATA");
-    d.setCursor(8, 44); d.print("G2 GPIO2: SCL / TX / CLOCK");
-    d.setCursor(8, 59); d.print("IR TX: G44   RGB: G21");
-    d.setCursor(8, 74); d.print("microSD: G12/G14/G39/G40");
-    d.setCursor(8, 89); d.print("Logic: 3.3V only; always share GND");
 }

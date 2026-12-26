@@ -22,17 +22,17 @@
 
 | 模組 | 狀態 |
 |---|---|
-| 開機主選單、Settings、About | 已實作 |
-| Voice 錄音、USB 傳輸、faster-whisper、剪貼簿貼上 | 已實作 |
-| USB HID JSON 巨集與 Profile 切換 | 已實作 |
+| 開機主選單、互動式 Settings（亮度/錄音/I²C/UART/巨集來源）、動態板型 About | 已實作 |
+| Voice 錄音（含尾音排空與逾時保護）、USB 自動重連、faster-whisper、剪貼簿還原與語音指令 | 已實作 |
+| USB HID JSON 巨集、Profile 記憶、microSD 外部 `macros.json` 熱重載 | 已實作 |
 | GPIO：輸入、上下拉、輸出、ADC、脈波量測 | 已實作 |
 | I²C：Scanner、Register Read/Write；被動 2-Wire monitor | 已實作 |
 | UART、Half-duplex UART、PWM/Servo、1-Wire | 已實作 |
 | 內建 IR TX、麥克風/喇叭/RGB、microSD 檢視 | 已實作 |
 | 被動 Wi-Fi 與 BLE 掃描 | 已實作 |
 | CAN/TWAI（需外接 3.3 V CAN 收發器） | 已實作 |
-| Windows protocol/WAV/config 自動測試 | 已實作 |
-| Wi-Fi Voice、Bluetooth HID | 尚未實作 |
+| Windows Bridge 測試 + 主機端 C++ 腳位與協定契約自動測試 | 已實作 |
+| Wi-Fi Voice、Bluetooth HID、Windows 系統匣 GUI | 尚未實作 |
 
 上述 Bit Pirate 工具已通過自動建置並燒錄到 Cardputer ADV；選單、USB、Voice TNT
 與無外設功能可在本機逐項驗證。I²C、UART、CAN 等電氣接線與協定相容性仍需使用
@@ -99,13 +99,11 @@ python -m cardputer_bridge
 
 ### Voice TNT
 
-先啟動 Windows Bridge，在主選單選 `1 Voice TNT`。按住 Space 說話，放開後
-送出；辨識文字會複製到剪貼簿並依設定貼到目前視窗。
+先啟動 Windows Bridge（支援未插線等待與拔插自動重連），在主選單選 `1 Voice TNT`。按住 Space 說話，放開後排空尾音並送出；辨識文字會貼到目前視窗並自動還原原本的剪貼簿內容，單獨說出「換行」、「復原」、「全選」等語音指令則會直接執行對應快捷鍵。
 
 ### Macro Pad
 
-主選單選 `2 Macro Pad`，按畫面列出的鍵執行巨集，Tab 切換 Profile。支援
-`key`、`hotkey`、`text`、`delay`、`sequence`、`profile_switch`。
+主選單選 `2 Macro Pad`，按畫面列出的鍵執行巨集，`Tab` 切換並記憶 Profile，`Fn+R`（或 `Fn+5`）可免重開機重新載入巨集檔。預設優先讀取 microSD 的 `/macros.json`（畫面右上角顯示 `[SD]`，讀取後立即釋放 SD 腳位回 Hi-Z），無卡或無檔時自動回退至內建 LittleFS（顯示 `[FS]`）。支援 `key`、`hotkey`、`text`、`delay`、`sequence`、`profile_switch`。
 
 ### Bit Pirate Tools
 

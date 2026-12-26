@@ -42,7 +42,7 @@
           </div>
 
           <aside class="status-card" aria-label="韌體資訊">
-            <div class="status-line"><span>VERSION</span><strong>0.2.1</strong></div>
+            <div class="status-line"><span>VERSION</span><strong id="firmware-version">0.2.2</strong></div>
             <div class="status-line"><span>TARGET</span><strong>ESP32-S3 · 8 MB</strong></div>
             <div class="status-line"><span>PACKAGE</span><strong>APP + LITTLEFS</strong></div>
             <div class="screen" aria-hidden="true">
@@ -128,5 +128,16 @@
         <span>PlatformIO cloud build · ESP Web Tools</span>
       </footer>
     </div>
+    <script>
+      fetch("./manifest.json")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const el = document.getElementById("firmware-version");
+          if (el && data && typeof data.version === "string") {
+            el.textContent = data.version;
+          }
+        })
+        .catch(() => {});
+    </script>
   </body>
 </html>

@@ -6,8 +6,13 @@
   "voice_tnt": {
     "sample_rate": 16000,
     "max_record_seconds": 15,
+    "result_timeout_seconds": 20,
     "connection": "usb",
     "language": "zh-TW"
+  },
+  "macro_pad": {
+    "prefer_sd": true,
+    "active_profile": "codex"
   },
   "bit_pirate": {
     "auto_hiz_on_exit": true,

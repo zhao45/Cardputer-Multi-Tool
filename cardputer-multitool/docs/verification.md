@@ -1,5 +1,31 @@
 # Verification report
 
+## 0.2.2 full Bit Pirate extraction, UI/Settings upgrade, and Bridge resilience
+
+Date: 2026-12-26
+
+Completed extraction of all 14 Bit Pirate modes into dedicated stateful tool
+classes (`GpioTool`, `I2cTool`, `UartTool`, `PwmTool`, `OneWireTool`,
+`TwoWireTool`, `CanTool`, `WifiScanTool`, `BleScanTool`, `InfraredTool`,
+`AudioLedTool`, `StorageTool`, `PinInfoTool`), added full interactive Settings
+persistence, dynamic Cardputer Original/ADV board detection in About, Macro Pad
+profile persistence plus transient microSD `macros.json` loading (`Fn+R`
+hot-reload with immediate Hi-Z release), Voice TNT tail-chunk draining and
+result timeout/stale-bridge detection, and Windows Bridge hot-plug auto-reconnect,
+clipboard backup/restore, and exact-utterance voice commands:
+
+```text
+PlatformIO Cardputer firmware build: success
+RAM: 93,300 / 327,680 bytes (28.5%)
+Flash: 1,631,075 / 3,342,336 bytes (48.8%)
+PlatformIO LittleFS image build: success
+Windows Bridge unit tests: 16 passed
+Python module compilation: passed
+Firmware defaults, protocol IDs, and 4-way release version contracts: 4 passed
+Host-compiled PinManager & VoiceProtocol C++ smoke tests: 2 passed
+git diff --check: passed
+```
+
 ## Bit Pirate module extraction candidate
 
 Date: 2026-12-21
@@ -184,11 +210,9 @@ LittleFS mapping and USB HID delivery to Windows.
 
 ## Known issues
 
-- The final two queued microphone chunks (about 40 ms) are intentionally not
-  drained on key release in this MVP, keeping the UI loop non-blocking.
-- The 0.2.1 Bit Pirate expansion is build-verified and flashed to Cardputer ADV;
-  menu navigation, paging, and display flicker are physically verified, while
-  external peripheral tests are still pending.
+- The 0.2.2 release candidate is build-verified and covered by host C++ and
+  Python contract tests; post-refactor physical peripheral checks remain tracked
+  in the [hardware validation table](hardware-validation.md).
 - Half-duplex UART compatibility depends on the target's single-wire timing and
   electrical design; RS-485 still requires a transceiver and direction control.
 - BLE scanning, IR protocol/code conventions, SD card compatibility, and CAN

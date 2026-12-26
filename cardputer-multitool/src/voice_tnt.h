@@ -24,11 +24,14 @@ public:
     void tick(bool spaceHeld, bool cancelPressed);
     void draw(bool force = false);
     bool isRecording() const { return state_ == State::Recording; }
+    bool isBusy() const { return state_ == State::Recording || state_ == State::WaitingResult; }
 
 private:
     static constexpr size_t MaxChunkSamples = 512;
     void startRecording();
     void captureChunk();
+    bool sendChunkBuffer(const int16_t* completed, size_t samples);
+    void drainQueuedAudio();
     void finishRecording();
     void cancel();
     void handleIncoming();
@@ -40,8 +43,10 @@ private:
     State state_ = State::Idle;
     uint32_t requestId_ = 0;
     uint32_t recordStartedAt_ = 0;
+    uint32_t waitingStartedAt_ = 0;
     uint32_t audioBytes_ = 0;
     uint32_t lastHelloAt_ = 0;
+    uint32_t lastBridgeSeenAt_ = 0;
     uint32_t lastDrawAt_ = 0;
     uint16_t level_ = 0;
     bool previousSpaceHeld_ = false;

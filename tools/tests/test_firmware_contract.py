@@ -23,6 +23,7 @@ class FirmwareContractTests(unittest.TestCase):
             "brightness": ("display", "brightness", 128),
             "voiceSampleRate": ("voice_tnt", "sample_rate", 16000),
             "voiceMaxSeconds": ("voice_tnt", "max_record_seconds", 15),
+            "voiceTimeoutSeconds": ("voice_tnt", "result_timeout_seconds", 20),
             "i2cFrequency": ("bit_pirate", "i2c_speed", 100000),
             "uartBaud": ("bit_pirate", "uart_baud", 115200),
         }
@@ -30,6 +31,11 @@ class FirmwareContractTests(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertEqual(config[section][key], value)
                 self.assertRegex(defaults, rf"\b{field}\s*=\s*{value}\b")
+
+        self.assertIs(config["macro_pad"]["prefer_sd"], True)
+        self.assertRegex(defaults, r"\bmacroPreferSd\s*=\s*true\b")
+        self.assertEqual(config["macro_pad"]["active_profile"], "codex")
+        self.assertRegex(defaults, r'\bmacroProfile\[\d+\]\s*=\s*"codex"')
 
     def test_protocol_message_ids_match_bridge(self):
         firmware = (
@@ -55,11 +61,24 @@ class FirmwareContractTests(unittest.TestCase):
         manifest = (ROOT / "web-installer" / "manifest.json").read_text(
             encoding="utf-8"
         )
+        bridge_init = (
+            ROOT
+            / "cardputer-multitool"
+            / "windows_bridge"
+            / "cardputer_bridge"
+            / "__init__.py"
+        ).read_text(encoding="utf-8")
+        index_html = (ROOT / "web-installer" / "index.html").read_text(
+            encoding="utf-8"
+        )
         version_match = re.search(
             r'CARDPUTER_MULTITOOL_VERSION\s+"([^\"]+)"', header
         )
         version = version_match.group(1)
-        self.assertEqual(validate_release(f"v{version}", header, manifest), version)
+        self.assertEqual(
+            validate_release(f"v{version}", header, manifest, bridge_init, index_html),
+            version,
+        )
 
     def test_release_rejects_mismatched_tag_and_manifest(self):
         header = '#define CARDPUTER_MULTITOOL_VERSION "1.2.3"'
@@ -68,6 +87,21 @@ class FirmwareContractTests(unittest.TestCase):
             validate_release("v1.2.3", header, manifest)
         with self.assertRaises(ValueError):
             validate_release("v1.2.4", header, json.dumps({"version": "1.2.3"}))
+        with self.assertRaises(ValueError):
+            validate_release(
+                "v1.2.3",
+                header,
+                json.dumps({"version": "1.2.3"}),
+                '__version__ = "1.2.2"',
+            )
+        with self.assertRaises(ValueError):
+            validate_release(
+                "v1.2.3",
+                header,
+                json.dumps({"version": "1.2.3"}),
+                '__version__ = "1.2.3"',
+                '<strong id="firmware-version">1.2.1</strong>',
+            )
 
 
 if __name__ == "__main__":

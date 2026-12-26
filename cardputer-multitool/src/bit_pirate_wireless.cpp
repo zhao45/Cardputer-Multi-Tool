@@ -1,8 +1,9 @@
-#include "bit_pirate.h"
+#include "wireless_tools.h"
 
 #include <BLEAdvertisedDevice.h>
 #include <BLEDevice.h>
 #include <BLEScan.h>
+#include <M5Unified.h>
 #include <WiFi.h>
 #include <algorithm>
 #include <cstdio>
@@ -52,90 +53,120 @@ void onBleScanComplete(BLEScanResults results) {
     gBleSnapshot = snapshot;
     portEXIT_CRITICAL(&gBleMux);
 }
-}
+}  // namespace
 
-void BitPirateTools::enterWifi() {
-    cleanupMode();
-    mode_ = Mode::Wifi;
-    wifiCount_ = 0;
-    wifiScanning_ = false;
+void WifiScanTool::enter() {
+    count_ = 0;
+    scanning_ = false;
     WiFi.mode(WIFI_STA);
     WiFi.disconnect(false, false);
-    std::strcpy(status_, "ENTER scans nearby 2.4GHz Wi-Fi");
-    draw(true);
+    std::strcpy(host_.statusBuffer(), "ENTER scans nearby 2.4GHz Wi-Fi");
+    host_.draw(true);
 }
 
-void BitPirateTools::tickWifi(const BitPirateInput& input) {
-    if (input.enter && !wifiScanning_) startWifiScan();
-}
-
-void BitPirateTools::startWifiScan() {
+void WifiScanTool::leave() {
     WiFi.scanDelete();
-    wifiCount_ = 0;
-    // Passive scans do not transmit probe requests to nearby access points.
+    WiFi.disconnect(true, false);
+    WiFi.mode(WIFI_OFF);
+    scanning_ = false;
+}
+
+void WifiScanTool::tick(const BitPirateInput& input) {
+    if (input.enter && !scanning_) startScan();
+}
+
+void WifiScanTool::startScan() {
+    WiFi.scanDelete();
+    count_ = 0;
     const int16_t result = WiFi.scanNetworks(true, true, true, 120);
     if (result == WIFI_SCAN_FAILED) {
-        std::strcpy(status_, "Wi-Fi scan failed to start");
+        std::strcpy(host_.statusBuffer(), "Wi-Fi scan failed to start");
+        host_.draw(true);
         return;
     }
-    wifiScanning_ = true;
-    std::strcpy(status_, "Wi-Fi scan running...");
-    draw(true);
+    scanning_ = true;
+    std::strcpy(host_.statusBuffer(), "Wi-Fi scan running...");
+    host_.draw(true);
 }
 
-void BitPirateTools::pollWifi() {
+void WifiScanTool::poll() {
+    if (!scanning_) return;
     const int16_t result = WiFi.scanComplete();
     if (result == WIFI_SCAN_RUNNING) return;
-    wifiScanning_ = false;
+    scanning_ = false;
     if (result < 0) {
-        std::strcpy(status_, "Wi-Fi scan failed");
-        draw(true);
+        std::strcpy(host_.statusBuffer(), "Wi-Fi scan failed");
+        host_.draw(true);
         return;
     }
-    wifiCount_ = static_cast<uint8_t>(std::min<int16_t>(result, 5));
-    for (uint8_t i = 0; i < wifiCount_; ++i) {
+    count_ = static_cast<uint8_t>(std::min<int16_t>(result, 5));
+    for (uint8_t i = 0; i < count_; ++i) {
         const String ssid = WiFi.SSID(i);
-        std::strncpy(wifiSsid_[i], ssid.length() ? ssid.c_str() : "(hidden)", sizeof(wifiSsid_[i]) - 1);
-        wifiRssi_[i] = static_cast<int8_t>(std::clamp<int32_t>(WiFi.RSSI(i), -127, 20));
-        wifiChannel_[i] = static_cast<uint8_t>(WiFi.channel(i));
-        wifiOpen_[i] = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
+        std::strncpy(ssid_[i], ssid.length() ? ssid.c_str() : "(hidden)", sizeof(ssid_[i]) - 1);
+        ssid_[i][sizeof(ssid_[i]) - 1] = '\0';
+        rssi_[i] = static_cast<int8_t>(std::clamp<int32_t>(WiFi.RSSI(i), -127, 20));
+        channel_[i] = static_cast<uint8_t>(WiFi.channel(i));
+        open_[i] = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
     }
-    std::snprintf(status_, sizeof(status_), "Wi-Fi scan complete: %d network(s)", result);
+    std::snprintf(host_.statusBuffer(), BitPirateToolHost::StatusBufferSize,
+                  "Wi-Fi scan complete: %d network(s)", result);
     WiFi.scanDelete();
-    draw(true);
+    host_.draw(true);
 }
 
-void BitPirateTools::enterBluetooth() {
-    cleanupMode();
-    mode_ = Mode::Bluetooth;
-    bleCount_ = 0;
-    bleScanning_ = false;
+void WifiScanTool::drawBody() {
+    auto& d = M5.Display;
+    d.setCursor(8, 29); d.printf("Wi-Fi 2.4GHz  found:%u", count_);
+    int y = 40;
+    for (uint8_t i = 0; i < count_ && i < 5; ++i) {
+        d.setCursor(8, y); d.printf("%c ch%u %ddB %.17s", open_[i] ? 'O' : 'L', channel_[i], rssi_[i], ssid_[i]);
+        y += 12;
+    }
+    d.setCursor(8, 99); d.print("ENTER: passive network scan");
+}
+
+void BleScanTool::enter() {
+    count_ = 0;
+    scanning_ = false;
     BLEDevice::init("Cardputer Multi-Tool");
-    bleInitialized_ = true;
+    initialized_ = true;
     BLEScan* scan = BLEDevice::getScan();
     if (scan != nullptr) {
-        // Passive BLE scanning receives advertisements without sending scan
-        // requests to advertisers.
         scan->setActiveScan(false);
         scan->setInterval(80);
         scan->setWindow(60);
     }
-    std::strcpy(status_, "ENTER scans BLE advertisements");
-    draw(true);
+    std::strcpy(host_.statusBuffer(), "ENTER scans BLE advertisements");
+    host_.draw(true);
 }
 
-void BitPirateTools::tickBluetooth(const BitPirateInput& input) {
-    if (input.enter && !bleScanning_) startBleScan();
+void BleScanTool::leave() {
+    if (initialized_) {
+        BLEScan* scan = BLEDevice::getScan();
+        if (scan != nullptr) {
+            scan->stop();
+            scan->clearResults();
+        }
+        BLEDevice::deinit(false);
+        initialized_ = false;
+    }
+    scanning_ = false;
 }
 
-void BitPirateTools::startBleScan() {
-    if (!bleInitialized_) {
-        std::strcpy(status_, "Bluetooth is not initialized");
+void BleScanTool::tick(const BitPirateInput& input) {
+    if (input.enter && !scanning_) startScan();
+}
+
+void BleScanTool::startScan() {
+    if (!initialized_) {
+        std::strcpy(host_.statusBuffer(), "Bluetooth is not initialized");
+        host_.draw(true);
         return;
     }
     BLEScan* scan = BLEDevice::getScan();
     if (scan == nullptr) {
-        std::strcpy(status_, "BLE scanner unavailable");
+        std::strcpy(host_.statusBuffer(), "BLE scanner unavailable");
+        host_.draw(true);
         return;
     }
     portENTER_CRITICAL(&gBleMux);
@@ -143,16 +174,18 @@ void BitPirateTools::startBleScan() {
     portEXIT_CRITICAL(&gBleMux);
     scan->clearResults();
     if (!scan->start(4, onBleScanComplete, false)) {
-        std::strcpy(status_, "BLE scan failed to start");
+        std::strcpy(host_.statusBuffer(), "BLE scan failed to start");
+        host_.draw(true);
         return;
     }
-    bleCount_ = 0;
-    bleScanning_ = true;
-    std::strcpy(status_, "BLE scan running for 4 seconds...");
-    draw(true);
+    count_ = 0;
+    scanning_ = true;
+    std::strcpy(host_.statusBuffer(), "BLE scan running for 4 seconds...");
+    host_.draw(true);
 }
 
-void BitPirateTools::pollBluetooth() {
+void BleScanTool::poll() {
+    if (!scanning_) return;
     BleSnapshot snapshot;
     bool ready = false;
     portENTER_CRITICAL(&gBleMux);
@@ -164,15 +197,27 @@ void BitPirateTools::pollBluetooth() {
     portEXIT_CRITICAL(&gBleMux);
     if (!ready) return;
 
-    bleScanning_ = false;
-    bleCount_ = snapshot.count;
-    for (uint8_t i = 0; i < bleCount_; ++i) {
-        std::memcpy(bleName_[i], snapshot.name[i], sizeof(bleName_[i]));
-        std::memcpy(bleAddress_[i], snapshot.address[i], sizeof(bleAddress_[i]));
-        bleRssi_[i] = snapshot.rssi[i];
+    scanning_ = false;
+    count_ = snapshot.count;
+    for (uint8_t i = 0; i < count_; ++i) {
+        std::memcpy(name_[i], snapshot.name[i], sizeof(name_[i]));
+        std::memcpy(address_[i], snapshot.address[i], sizeof(address_[i]));
+        rssi_[i] = snapshot.rssi[i];
     }
     BLEScan* scan = BLEDevice::getScan();
     if (scan != nullptr) scan->clearResults();
-    std::snprintf(status_, sizeof(status_), "BLE scan complete: showing %u strongest", bleCount_);
-    draw(true);
+    std::snprintf(host_.statusBuffer(), BitPirateToolHost::StatusBufferSize,
+                  "BLE scan complete: showing %u strongest", count_);
+    host_.draw(true);
+}
+
+void BleScanTool::drawBody() {
+    auto& d = M5.Display;
+    d.setCursor(8, 29); d.printf("BLE advertisements  found:%u", count_);
+    int y = 40;
+    for (uint8_t i = 0; i < count_ && i < 5; ++i) {
+        d.setCursor(8, y); d.printf("%ddB %.12s %.8s", rssi_[i], name_[i], address_[i] + 9);
+        y += 12;
+    }
+    d.setCursor(8, 99); d.print("ENTER: BLE advertisement scan");
 }

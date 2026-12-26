@@ -1863,27 +1863,40 @@ Cardputer Multi-Tool 是一套將 M5Stack Cardputer 整合為語音輸入終端�
 
 ---
 
-# 29. 目前實作狀態（0.2.1）
+# 29. 目前實作狀態（0.2.2）
 
-本節記錄實際韌體範圍；前面各章仍保留原始需求與第一版里程碑。0.2.1 已將
-Cardputer Original／ADV 本身可用，或只需 G1/G2 與簡單收發器即可使用的 Bit Pirate
-能力納入同一套資源管理：
+本節記錄實際韌體與 Windows Bridge 完成範圍；前面各章仍保留原始需求與第一版里程碑。0.2.2 已完成全模組解耦、介面與設定體驗強化，並將 Cardputer Original／ADV 本身可用或只需 G1/G2 與簡單收發器即可使用的 Bit Pirate 能力全數拆為獨立狀態類別納入同一套資源管理：
 
 ```text
-GPIO / DIO（Input、Pull-up、Pull-down、Output、ADC、Pulse）
-I2C Scanner + Register Read/Write
-UART Terminal
-Half-duplex UART
-PWM / Servo
-Built-in Infrared TX（NEC、Sony、Samsung、RC5、RC6）
-1-Wire ROM Scan + DS18x20 Temperature
-Passive 2-Wire Clock/Data Monitor
-Passive Wi-Fi Scan
-Passive BLE Advertisement Scan
-Built-in Microphone / Speaker / RGB Diagnostics
-Read-only microSD Inspection
-CAN / TWAI（需外接 3.3V CAN transceiver）
-Pin Information（G1/G2 與受保護內建腳位）
+核心系統與介面
+- 主選單、Bit Pirate 分頁選單與 Settings 統一支援 Fn+方向鍵（與 ; / . 輔助鍵）、Fn+Enter/Tab 操作
+- 互動式 Settings：本機直接調整並保存螢幕亮度、Voice 最長錄音秒數、I2C 預設頻率、UART 預設鮑率與巨集來源
+- About 動態偵測並顯示 M5Stack Cardputer Original 或 Cardputer ADV
+- 發佈檢查自動同步韌體 version.h、網頁燒錄器 manifest.json/index.html 與 Windows Bridge 版號
+
+Voice TNT 與 Windows Bridge
+- 放開空白鍵時排空非同步佇列最後 1–2 個音訊 chunk（約 40 ms 尾音），並具備等待辨識逾時保護與連線過期偵測
+- Windows Bridge 支援啟動等待裝置與 USB 拔插／COM 變更自動重連
+- 自動貼上後自動還原使用者原本的剪貼簿文字（可設定開關）
+- 內建繁中／英文精確匹配單句語音指令（換行、退格、刪除、全選、複製、貼上、剪下、復原、重做、儲存、清空本行）
+
+Macro Pad
+- 自動記憶上次切換的 Profile 至 LittleFS config.json
+- 支援優先從 microSD (/macros.json) 短暫掛載載入外部巨集（讀畢立即釋放 SD 腳位回 Hi-Z），無卡自動回退 LittleFS，並支援 Fn+R 即時重載
+
+Bit Pirate 獨立工具模組
+- GPIO / DIO（Input、Pull-up、Pull-down、Output、ADC、Pulse）
+- I2C Scanner + Register Read/Write
+- UART Terminal 與 Half-duplex UART
+- PWM / Servo
+- Built-in Infrared TX（NEC、Sony、Samsung、RC5、RC6）
+- 1-Wire ROM Scan + DS18x20 Temperature
+- Passive 2-Wire Clock/Data Monitor
+- Passive Wi-Fi Scan 與 Passive BLE Advertisement Scan
+- Built-in Microphone / Speaker / RGB Diagnostics
+- Read-only microSD Inspection
+- CAN / TWAI（需外接 3.3V CAN transceiver）
+- Pin Information（G1/G2 與受保護內建腳位）
 ```
 
 所有使用 G1/G2 的模式皆為互斥，離開時自動停止 peripheral 並回復 Hi-Z。2-Wire

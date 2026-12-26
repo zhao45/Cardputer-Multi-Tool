@@ -4,6 +4,7 @@ import argparse
 import logging
 from pathlib import Path
 import sys
+import time
 
 from . import __version__
 from .audio_receiver import AudioReceiver
@@ -13,27 +14,55 @@ from .serial_transport import SerialPacketTransport
 from .single_instance import SingleInstance
 from .speech_engine import SpeechEngine
 from .text_output import TextOutput
+from .voice_commands import match_voice_command
 
 LOGGER = logging.getLogger("cardputer_bridge")
 
 
 class Bridge:
-    def __init__(self, config: BridgeConfig, base_directory: Path) -> None:
+    def __init__(
+        self,
+        config: BridgeConfig,
+        base_directory: Path,
+        *,
+        transport: SerialPacketTransport | None = None,
+        sleep_fn=time.sleep,
+    ) -> None:
         self.config = config
-        self.transport = SerialPacketTransport(config.serial_port, config.baud)
+        self.transport = transport or SerialPacketTransport(config.serial_port, config.baud)
         self.audio = AudioReceiver(base_directory / config.audio_directory)
         self.speech = SpeechEngine(config.model, config.device, config.compute_type)
-        self.output = TextOutput(config.output_mode)
+        self.output = TextOutput(config.output_mode, config.restore_clipboard)
+        self._sleep = sleep_fn
 
     def run(self) -> None:
-        self.transport.open()
-        LOGGER.info("Connected to %s at %s baud", self.transport.port, self.config.baud)
-        try:
-            while True:
-                for packet in self.transport.read_packets():
-                    self._handle(packet)
-        finally:
-            self.transport.close()
+        waiting_logged = False
+        while True:
+            try:
+                self.transport.open()
+                waiting_logged = False
+                LOGGER.info("Connected to %s at %s baud", self.transport.port, self.config.baud)
+                while True:
+                    for packet in self.transport.read_packets():
+                        self._handle(packet)
+            except KeyboardInterrupt:
+                raise
+            except Exception as error:
+                self.audio.cancel()
+                self.transport.close()
+                if not self.config.auto_reconnect:
+                    raise
+                if not waiting_logged:
+                    LOGGER.warning(
+                        "Serial link unavailable (%s); waiting to reconnect...",
+                        error,
+                    )
+                    waiting_logged = True
+                else:
+                    LOGGER.debug("Reconnect attempt failed: %s", error)
+                self._sleep(max(0.1, self.config.reconnect_interval_seconds))
+            finally:
+                self.transport.close()
 
     def _handle(self, packet: Packet) -> None:
         try:
@@ -66,9 +95,28 @@ class Bridge:
             text = self.speech.transcribe(wav_path, self.config.language)
             if not text:
                 raise RuntimeError("speech engine returned empty text")
-            self.output.send_text(text)
-            self.transport.send(MessageType.TRANSCRIPT, request_id, text.encode("utf-8")[:2048])
-            LOGGER.info("Request %s completed (%s characters)", request_id, len(text))
+            command = (
+                match_voice_command(text)
+                if self.config.voice_commands_enabled
+                else None
+            )
+            if command is not None and self.config.output_mode != "clipboard_only":
+                self.output.send_keys(command.steps)
+                reply = f"[CMD] {command.label}"
+                self.transport.send(
+                    MessageType.TRANSCRIPT,
+                    request_id,
+                    reply.encode("utf-8")[:2048],
+                )
+                LOGGER.info("Request %s executed command %s", request_id, command.label)
+            else:
+                self.output.send_text(text)
+                self.transport.send(
+                    MessageType.TRANSCRIPT,
+                    request_id,
+                    text.encode("utf-8")[:2048],
+                )
+                LOGGER.info("Request %s completed (%s characters)", request_id, len(text))
         finally:
             if not self.config.keep_audio_files:
                 wav_path.unlink(missing_ok=True)
@@ -84,6 +132,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device")
     parser.add_argument("--compute-type")
     parser.add_argument("--output-mode", choices=("clipboard_paste", "clipboard_only"))
+    parser.add_argument("--no-restore-clipboard", action="store_true")
+    parser.add_argument("--no-voice-commands", action="store_true")
+    parser.add_argument("--no-reconnect", action="store_true")
     parser.add_argument("--keep-audio", action="store_true")
     parser.add_argument("--debug", action="store_true")
     return parser
@@ -96,6 +147,12 @@ def main(argv: list[str] | None = None) -> int:
         value = getattr(arguments, field_name)
         if value is not None:
             setattr(config, field_name, value)
+    if arguments.no_restore_clipboard:
+        config.restore_clipboard = False
+    if arguments.no_voice_commands:
+        config.voice_commands_enabled = False
+    if arguments.no_reconnect:
+        config.auto_reconnect = False
     if arguments.keep_audio:
         config.keep_audio_files = True
     if arguments.debug:

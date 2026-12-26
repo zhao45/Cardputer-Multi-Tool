@@ -54,7 +54,8 @@ def discover_serial_port() -> str:
 
 class SerialPacketTransport:
     def __init__(self, port: str, baud: int) -> None:
-        self.port = discover_serial_port() if port == "auto" else port
+        self.requested_port = port
+        self.port = port
         self.baud = baud
         self._serial = None
         self._decoder = PacketDecoder()
@@ -62,11 +63,24 @@ class SerialPacketTransport:
     def open(self) -> None:
         import serial
 
-        self._serial = serial.Serial(self.port, self.baud, timeout=0.2, write_timeout=2)
+        self.close()
+        self._decoder = PacketDecoder()
+        resolved_port = (
+            discover_serial_port()
+            if self.requested_port == "auto"
+            else self.requested_port
+        )
+        self._serial = serial.Serial(
+            resolved_port, self.baud, timeout=0.2, write_timeout=2
+        )
+        self.port = resolved_port
 
     def close(self) -> None:
         if self._serial is not None:
-            self._serial.close()
+            try:
+                self._serial.close()
+            except OSError:
+                pass
             self._serial = None
 
     def read_packets(self) -> list[Packet]:

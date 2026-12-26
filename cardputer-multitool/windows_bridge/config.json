@@ -6,6 +6,10 @@
   "device": "cpu",
   "compute_type": "int8",
   "output_mode": "clipboard_paste",
+  "restore_clipboard": true,
+  "voice_commands_enabled": true,
+  "auto_reconnect": true,
+  "reconnect_interval_seconds": 1.5,
   "keep_audio_files": false,
   "audio_directory": "audio",
   "log_level": "INFO"

@@ -7,7 +7,7 @@ mode 清單。這份表區分「本專案已有可操作核心功能」與「完
 目前通用安全層只開放 Cardputer Original／ADV 共同的 Grove G1/G2。ADV 的 EXT bus
 仍保留給日後獨立做腳位衝突與電氣驗證後再擴充。
 
-| 上游 mode | 本專案 0.2.1 | 說明 |
+| 上游 mode | 本專案 0.2.2 | 說明 |
 |---|---|---|
 | HiZ | 已實作 | 進出所有外接工具會釋放 G1/G2 並回復輸入 |
 | I2C | 核心功能 | 100/400 kHz Scan、1/2/4/8-byte Register Read、1-byte Register Write；raw monitor 可輔助觀察，未做自訂腳位、glitch/slave/完整 EEPROM shell |
@@ -36,5 +36,5 @@ mode 清單。這份表區分「本專案已有可操作核心功能」與「完
 | Pin Information | 已實作 | 本機顯示 G1/G2、內建 IR/RGB/microSD 腳位與 3.3 V 安全提醒 |
 
 上游的 Web CLI、完整 Serial CLI、Bus Pirate bytecode/Python scripting、檔案匯入匯出、
-Pirate assistant，以及每種 EEPROM/flash 的專用 shell 也不是 0.2.1 的範圍。本專案保留
+Pirate assistant，以及每種 EEPROM/flash 的專用 shell 也不是 0.2.2 的範圍。本專案保留
 Cardputer 本機選單與專用畫面，優先提供不會讓 G1/G2 衝突的日常核心工具。
