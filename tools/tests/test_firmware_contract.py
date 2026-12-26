@@ -79,6 +79,10 @@ class FirmwareContractTests(unittest.TestCase):
             validate_release(f"v{version}", header, manifest, bridge_init, index_html),
             version,
         )
+        self.assertEqual(
+            validate_release(None, header, manifest, bridge_init, index_html),
+            version,
+        )
 
     def test_release_rejects_mismatched_tag_and_manifest(self):
         header = '#define CARDPUTER_MULTITOOL_VERSION "1.2.3"'

@@ -21,6 +21,7 @@ BRIDGE_INIT = (
     / "cardputer_bridge"
     / "__init__.py"
 )
+SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 SEMVER_TAG = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 VERSION_DEFINE = re.compile(
     r'^#define\s+CARDPUTER_MULTITOOL_VERSION\s+"([^\"]+)"', re.MULTILINE
@@ -32,22 +33,24 @@ HTML_VERSION = re.compile(
 
 
 def validate_release(
-    tag: str,
+    tag: str | None,
     header_text: str,
     manifest_text: str,
     bridge_init_text: str | None = None,
     index_html_text: str | None = None,
 ) -> str:
-    match = SEMVER_TAG.fullmatch(tag)
-    if match is None:
-        raise ValueError(f"Release tag must use vMAJOR.MINOR.PATCH: {tag!r}")
-
     version_match = VERSION_DEFINE.search(header_text)
     if version_match is None:
         raise ValueError("Firmware version define is missing")
     version = version_match.group(1)
-    if tag != f"v{version}":
-        raise ValueError(f"Release tag {tag!r} does not match firmware {version!r}")
+    if SEMVER.fullmatch(version) is None:
+        raise ValueError(f"Firmware version must use MAJOR.MINOR.PATCH: {version!r}")
+
+    if tag is not None:
+        if SEMVER_TAG.fullmatch(tag) is None:
+            raise ValueError(f"Release tag must use vMAJOR.MINOR.PATCH: {tag!r}")
+        if tag != f"v{version}":
+            raise ValueError(f"Release tag {tag!r} does not match firmware {version!r}")
 
     manifest = json.loads(manifest_text)
     if manifest.get("version") != version:
@@ -76,7 +79,9 @@ def validate_release(
 
 
 def main() -> int:
-    tag = os.environ.get("GITHUB_REF_NAME", "")
+    ref_type = os.environ.get("GITHUB_REF_TYPE", "")
+    ref_name = os.environ.get("GITHUB_REF_NAME", "")
+    tag = ref_name if ref_type == "tag" else None
     try:
         version = validate_release(
             tag,
@@ -88,7 +93,8 @@ def main() -> int:
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"Release validation failed: {error}", file=sys.stderr)
         return 1
-    print(f"Validated release {version} ({tag})")
+    target = tag or ref_name or "local"
+    print(f"Validated release {version} ({target})")
     return 0
 
 

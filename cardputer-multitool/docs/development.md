@@ -51,18 +51,16 @@ python -m platformio run -d cardputer-multitool -e cardputer
 
 外設操作需依[實機驗證表](hardware-validation.md)逐項記錄。主機測試與韌體建置不能替代接線驗收；版本候選需完成設定保存、Voice TNT、Macro Pad、GPIO、I²C、UART 及退出後 Hi-Z 項目。
 
-網頁燒錄器只會由 `vMAJOR.MINOR.PATCH` 標籤發布。準備新版本時，請將以下四處同步更新為同一個版本值（`tools/check_release_version.py` 與 `tools/tests/test_firmware_contract.py` 會自動檢查一致性）：
+網頁燒錄器在每次推送到 `main` 分支（或推送 `vMAJOR.MINOR.PATCH` 版本標籤）時都會觸發部署工作流程。工作流程會先比對以下四處版本號一致，再重新建置韌體／LittleFS 並執行 Bridge、契約與 C++ 主機測試；**全部通過才自動打包並部署至 GitHub Pages**（任何一項測試失敗皆不會覆蓋線上燒錄器映像）：
 
 1. `cardputer-multitool/include/version.h`（`CARDPUTER_MULTITOOL_VERSION`）
 2. `web-installer/manifest.json`（`"version"`）
 3. `web-installer/index.html`（`#firmware-version` 預設顯示文字；網頁載入時亦會自動讀取 `manifest.json`）
 4. `cardputer-multitool/windows_bridge/cardputer_bridge/__init__.py`（`__version__`）
 
-完成本機檢查與實機驗收後建立並推送標籤：
+若需額外建立正式版本標籤紀錄，可在完成檢查與實機驗收後執行：
 
 ```powershell
 git tag -a v0.2.2 -m "Release v0.2.2"
 git push origin v0.2.2
 ```
-
-標籤工作流程會先比對標籤與上述版本設定，再重新建置韌體／LittleFS 並執行 Bridge、契約與 C++ 主機測試；全部通過才部署 GitHub Pages。失敗時不會發布網頁燒錄器映像。

@@ -2,8 +2,11 @@ name: Build and deploy validated firmware release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,7 +42,7 @@ jobs:
       - name: Install build tools
         run: python -m pip install "platformio==6.1.19" "esptool==5.3.0"
 
-      - name: Validate release tag and manifest versions
+      - name: Validate firmware, web manifest, and bridge versions
         run: python tools/check_release_version.py
 
       - name: Build Cardputer firmware
